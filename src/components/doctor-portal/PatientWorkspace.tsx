@@ -11,8 +11,9 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
+import IconButton from '@mui/material/IconButton';
 import { Male, Female } from '@mui/icons-material';
-import { BedDouble, ClipboardList, FileText, FlaskConical, HeartPulse, Pill, Printer, Send } from 'lucide-react';
+import { BedDouble, ClipboardList, FileText, FlaskConical, HeartPulse, MessageCircle, Pill, Printer, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import dayjs from 'dayjs';
 import { getDoctorVisitById, getSameFileVisits } from '@/services/visitService';
@@ -26,10 +27,12 @@ import {
   sendVisitDocumentsWhatsAppMenu,
 } from '@/services/visitDocumentsService';
 import { startVisitMedicalReport, getVisitMedicalReportPdfUrl } from '@/services/visitMedicalReportService';
+import type { VisitDocumentType } from '@/services/visitDocumentWhatsAppService';
 import type { DoctorVisit } from '@/types/visits';
 import type { ActivePatientVisit } from '@/types/patients';
 import type { PatientMedicalHistory } from '@/types/medicalHistory';
 
+import SendVisitDocumentWhatsAppDialog from './SendVisitDocumentWhatsAppDialog';
 import MedicalActionGrid, { type SectionKey } from './MedicalActionGrid';
 import PatientInfoSection from './sections/PatientInfoSection';
 import ServicesSection from './sections/ServicesSection';
@@ -59,6 +62,36 @@ interface PatientWorkspaceProps {
   onSelectVisit?: (visitId: number) => void;
 }
 
+// A print-menu row: the icon+label area opens/downloads the PDF, the trailing
+// WhatsApp icon button sends that same document to the patient's companion —
+// two independent actions sharing one row, each closing the menu on click.
+const DocumentMenuItem: React.FC<{
+  icon: React.ReactNode;
+  label: string;
+  disabled?: boolean;
+  onPrint: () => void;
+  onSendWhatsApp: () => void;
+}> = ({ icon, label, disabled, onPrint, onSendWhatsApp }) => (
+  <MenuItem disableRipple disabled={disabled} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pr: 1 }}>
+    <Box
+      sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, cursor: disabled ? 'default' : 'pointer' }}
+      onClick={disabled ? undefined : onPrint}
+    >
+      <ListItemIcon sx={{ minWidth: 32 }}>{icon}</ListItemIcon>
+      <ListItemText>{label}</ListItemText>
+    </Box>
+    <IconButton
+      size="small"
+      color="success"
+      disabled={disabled}
+      title={`إرسال ${label} عبر واتساب للمرافق`}
+      onClick={onSendWhatsApp}
+    >
+      <MessageCircle size={14} />
+    </IconButton>
+  </MenuItem>
+);
+
 
 
 const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
@@ -71,6 +104,7 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
   const queryClient = useQueryClient();
   const [activeSection, setActiveSection] = useState<SectionKey>('info');
   const [printMenuAnchor, setPrintMenuAnchor] = useState<null | HTMLElement>(null);
+  const [whatsappDoc, setWhatsappDoc] = useState<{ type: VisitDocumentType; label: string } | null>(null);
   const [printDialog, setPrintDialog] = useState<{
     open: boolean;
     loading: boolean;
@@ -268,8 +302,10 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
           anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
           transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         >
-          <MenuItem
-            onClick={() => {
+          <DocumentMenuItem
+            icon={<Pill size={16} />}
+            label="الوصفات"
+            onPrint={() => {
               setPrintMenuAnchor(null);
               printDocument(
                 'الوصفات الطبية',
@@ -278,14 +314,15 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
                 'فشل إنشاء ملف الوصفات الطبية'
               );
             }}
-          >
-            <ListItemIcon>
-              <Pill size={16} />
-            </ListItemIcon>
-            <ListItemText>الوصفات</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
+            onSendWhatsApp={() => {
+              setPrintMenuAnchor(null);
+              setWhatsappDoc({ type: 'prescriptions', label: 'الوصفات الطبية' });
+            }}
+          />
+          <DocumentMenuItem
+            icon={<FlaskConical size={16} />}
+            label="المختبر"
+            onPrint={() => {
               setPrintMenuAnchor(null);
               printDocument(
                 'نتائج المختبر',
@@ -294,14 +331,15 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
                 'فشل إنشاء تقرير المختبر'
               );
             }}
-          >
-            <ListItemIcon>
-              <FlaskConical size={16} />
-            </ListItemIcon>
-            <ListItemText>المختبر</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
+            onSendWhatsApp={() => {
+              setPrintMenuAnchor(null);
+              setWhatsappDoc({ type: 'lab', label: 'نتيجة المختبر' });
+            }}
+          />
+          <DocumentMenuItem
+            icon={<HeartPulse size={16} />}
+            label="العلامات الحيوية"
+            onPrint={() => {
               setPrintMenuAnchor(null);
               printDocument(
                 'العلامات الحيوية',
@@ -310,15 +348,16 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
                 'فشل إنشاء ملف العلامات الحيوية'
               );
             }}
-          >
-            <ListItemIcon>
-              <HeartPulse size={16} />
-            </ListItemIcon>
-            <ListItemText>العلامات الحيوية</ListItemText>
-          </MenuItem>
-          <MenuItem
+            onSendWhatsApp={() => {
+              setPrintMenuAnchor(null);
+              setWhatsappDoc({ type: 'vitals', label: 'العلامات الحيوية' });
+            }}
+          />
+          <DocumentMenuItem
+            icon={<ClipboardList size={16} />}
+            label="التاريخ المرضي"
             disabled={!patientId}
-            onClick={() => {
+            onPrint={() => {
               setPrintMenuAnchor(null);
               printDocument(
                 'التاريخ المرضي',
@@ -327,14 +366,15 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
                 'فشل إنشاء ملف التاريخ المرضي'
               );
             }}
-          >
-            <ListItemIcon>
-              <ClipboardList size={16} />
-            </ListItemIcon>
-            <ListItemText>التاريخ المرضي</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
+            onSendWhatsApp={() => {
+              setPrintMenuAnchor(null);
+              setWhatsappDoc({ type: 'medical_history', label: 'التاريخ المرضي' });
+            }}
+          />
+          <DocumentMenuItem
+            icon={<Printer size={16} />}
+            label="الملخص"
+            onPrint={() => {
               setPrintMenuAnchor(null);
               printDocument(
                 'ملخص الزيارة',
@@ -343,14 +383,15 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
                 'فشل إنشاء ملخص الزيارة'
               );
             }}
-          >
-            <ListItemIcon>
-              <Printer size={16} />
-            </ListItemIcon>
-            <ListItemText>الملخص</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
+            onSendWhatsApp={() => {
+              setPrintMenuAnchor(null);
+              setWhatsappDoc({ type: 'summary', label: 'ملخص الزيارة' });
+            }}
+          />
+          <DocumentMenuItem
+            icon={<FileText size={16} />}
+            label="التقرير الطبي"
+            onPrint={() => {
               setPrintMenuAnchor(null);
               printDocument(
                 'التقرير الطبي',
@@ -362,14 +403,15 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
                 'فشل إنشاء التقرير الطبي'
               );
             }}
-          >
-            <ListItemIcon>
-              <FileText size={16} />
-            </ListItemIcon>
-            <ListItemText>التقرير الطبي</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
+            onSendWhatsApp={() => {
+              setPrintMenuAnchor(null);
+              setWhatsappDoc({ type: 'medical_report', label: 'التقرير الطبي' });
+            }}
+          />
+          <DocumentMenuItem
+            icon={<BedDouble size={16} />}
+            label="General Admission Report"
+            onPrint={() => {
               setPrintMenuAnchor(null);
               printDocument(
                 'General Admission Report',
@@ -378,12 +420,11 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
                 'فشل إنشاء تقرير الإقامة العام'
               );
             }}
-          >
-            <ListItemIcon>
-              <BedDouble size={16} />
-            </ListItemIcon>
-            <ListItemText>General Admission Report</ListItemText>
-          </MenuItem>
+            onSendWhatsApp={() => {
+              setPrintMenuAnchor(null);
+              setWhatsappDoc({ type: 'admission_report', label: 'تقرير الإقامة العام' });
+            }}
+          />
         </Menu>
       </Paper>
 
@@ -474,6 +515,14 @@ const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
         title={printDialog.title}
         fileName={printDialog.fileName}
         isLoading={printDialog.loading}
+      />
+
+      <SendVisitDocumentWhatsAppDialog
+        open={!!whatsappDoc}
+        onClose={() => setWhatsappDoc(null)}
+        visitId={visitId}
+        documentType={whatsappDoc?.type ?? null}
+        label={whatsappDoc?.label ?? ''}
       />
     </Box>
   );

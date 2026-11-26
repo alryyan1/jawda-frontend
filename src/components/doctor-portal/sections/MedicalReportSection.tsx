@@ -9,10 +9,11 @@ import Accordion from '@mui/material/Accordion';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import IconButton from '@mui/material/IconButton';
-import { CheckCircle, ChevronDown, FolderClock, LogIn, PlayCircle, Printer, Save, Undo2 } from 'lucide-react';
+import { CheckCircle, ChevronDown, FolderClock, LogIn, MessageCircle, PlayCircle, Printer, Save, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import RichTextEditor from '@/components/common/RichTextEditor';
+import SendVisitDocumentWhatsAppDialog from '../SendVisitDocumentWhatsAppDialog';
 import {
   getVisitMedicalReport,
   startVisitMedicalReport,
@@ -36,7 +37,8 @@ interface MedicalReportSectionProps {
 const PastReportAccordionItem: React.FC<{
   report: VisitMedicalReport;
   onSelectVisit?: (visitId: number) => void;
-}> = ({ report, onSelectVisit }) => {
+  onSendWhatsApp: (report: VisitMedicalReport) => void;
+}> = ({ report, onSelectVisit, onSendWhatsApp }) => {
   const [isPrinting, setIsPrinting] = useState(false);
 
   const handlePrint = async (e: React.MouseEvent) => {
@@ -85,6 +87,17 @@ const PastReportAccordionItem: React.FC<{
           <IconButton size="small" title="طباعة PDF" disabled={isPrinting} onClick={handlePrint}>
             {isPrinting ? <CircularProgress size={14} /> : <Printer size={16} />}
           </IconButton>
+          <IconButton
+            size="small"
+            color="success"
+            title="إرسال عبر واتساب للمرافق"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSendWhatsApp(report);
+            }}
+          >
+            <MessageCircle size={16} />
+          </IconButton>
         </Box>
       </AccordionSummary>
       <AccordionDetails>
@@ -116,6 +129,7 @@ const MedicalReportSection: React.FC<MedicalReportSectionProps> = ({ visit, onSe
 
   const [text, setText] = useState('');
   const [isPrinting, setIsPrinting] = useState(false);
+  const [whatsappTarget, setWhatsappTarget] = useState<VisitMedicalReport | null>(null);
 
   useEffect(() => {
     if (report?.content) {
@@ -216,7 +230,12 @@ const MedicalReportSection: React.FC<MedicalReportSectionProps> = ({ visit, onSe
             </Typography>
           </Box>
           {pastReports.map(pastReport => (
-            <PastReportAccordionItem key={pastReport.id} report={pastReport} onSelectVisit={onSelectVisit} />
+            <PastReportAccordionItem
+              key={pastReport.id}
+              report={pastReport}
+              onSelectVisit={onSelectVisit}
+              onSendWhatsApp={setWhatsappTarget}
+            />
           ))}
         </Box>
       )}
@@ -292,9 +311,27 @@ const MedicalReportSection: React.FC<MedicalReportSectionProps> = ({ visit, onSe
                 طباعة PDF
               </Button>
             )}
+            {text && report && (
+              <Button
+                variant="outlined"
+                color="success"
+                startIcon={<MessageCircle size={16} />}
+                onClick={() => setWhatsappTarget(report)}
+              >
+                إرسال عبر واتساب
+              </Button>
+            )}
           </Box>
         </>
       )}
+
+      <SendVisitDocumentWhatsAppDialog
+        open={!!whatsappTarget}
+        onClose={() => setWhatsappTarget(null)}
+        visitId={whatsappTarget?.doctor_visit_id ?? visitId ?? null}
+        documentType="medical_report"
+        label="التقرير الطبي"
+      />
     </Box>
   );
 };

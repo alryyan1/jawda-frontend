@@ -45,7 +45,7 @@ const ServicesSection: React.FC<ServicesSectionProps> = ({ visit }) => {
           <Typography variant="subtitle2" fontWeight={700}>
             الخدمات المطلوبة ({services.length})
           </Typography>
-          {/* <Button
+          <Button
             size="small"
             variant="contained"
             startIcon={<Plus size={14} />}
@@ -53,7 +53,7 @@ const ServicesSection: React.FC<ServicesSectionProps> = ({ visit }) => {
             sx={{ fontSize: '0.75rem', py: 0.5 }}
           >
             إضافة خدمة
-          </Button> */}
+          </Button>
         </Box>
 
         {services.length === 0 && (

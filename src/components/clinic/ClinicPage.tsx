@@ -415,10 +415,11 @@ const ClinicPage: React.FC = () => {
   }, [isShiftStatusDialogOpen]);
 
   return (
-    <div className='flex justify-between'>  <div className="clinic-page-container" dir="rtl">
+    <div className="flex justify-between">
+      <div className="clinic-page-container" dir="rtl">
       {/* Top Section: Doctors Tabs Only */}
-      <header  className="clinic-header">
-        <div  className="clinic-header-content">
+      <header className="clinic-header">
+        <div className="clinic-header-content">
           <DoctorsTabs
             setSelectedPatientVisit={setSelectedPatientVisit}
             onShiftSelect={onShiftSelect}
@@ -527,18 +528,7 @@ const ClinicPage: React.FC = () => {
             className="details-toggle-btn"
             aria-label={isDetailsCollapsed ? 'إظهار تفاصيل المريض' : 'إخفاء تفاصيل المريض'}
             title={isDetailsCollapsed ? 'إظهار تفاصيل المريض' : 'إخفاء تفاصيل المريض'}
-            style={{
-              position: 'absolute',
-              right: 8,
-              bottom: 8,
-              zIndex: 50,
-              padding: '6px 10px',
-              background: 'var(--primary, #0ea5e9)',
-              color: '#fff',
-              borderRadius: 6,
-              border: 'none',
-              cursor: 'pointer'
-            }}
+            style={{ position: 'absolute', insetInlineEnd: 8, bottom: 8, zIndex: 50 }}
           >
             {isDetailsCollapsed ? 'عرض التفاصيل' : 'إخفاء التفاصيل'}
           </button>
@@ -617,16 +607,17 @@ const ClinicPage: React.FC = () => {
           <FileText className="h-5 w-5" />
         </Button>
       )}
-    </div>
-    <ActionsPane
-          activeDoctorShift={activeDoctorShift}
-          showRegistrationForm={showRegistrationForm}
-          onToggleRegistrationForm={toggleRegistrationForm}
-          onDoctorShiftSelectedFromFinder={handleDoctorShiftSelectedFromFinder}
-          onDoctorShiftClosed={handleDoctorShiftClosed}
-          onOpenFinancialSummary={() => setIsFinancialSummaryDialogOpen(true)}
-        /></div>
+      </div>
 
+      <ActionsPane
+        activeDoctorShift={activeDoctorShift}
+        showRegistrationForm={showRegistrationForm}
+        onToggleRegistrationForm={toggleRegistrationForm}
+        onDoctorShiftSelectedFromFinder={handleDoctorShiftSelectedFromFinder}
+        onDoctorShiftClosed={handleDoctorShiftClosed}
+        onOpenFinancialSummary={() => setIsFinancialSummaryDialogOpen(true)}
+      />
+    </div>
   );
 };
 

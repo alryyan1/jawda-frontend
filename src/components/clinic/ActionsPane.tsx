@@ -11,20 +11,14 @@ import {
   DialogContent,
   Badge,
 } from "@mui/material";
-import {
-  GridView as LayoutGrid,
-  MedicalServices as BriefcaseMedical,
-} from "@mui/icons-material";
+import { MedicalServices as BriefcaseMedical } from "@mui/icons-material";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faSitemap,
-  faUserPlus,
-  faClockRotateLeft,
   faGlobe,
   faUserDoctor,
   faCalculator,
   faBook,
-  faImages,
   faMoneyBill
 } from "@fortawesome/free-solid-svg-icons";
 import ManageDoctorShiftsDialog from "./ManageDoctorShiftsDialog";
@@ -47,6 +41,17 @@ interface ActionsPaneProps {
   onOpenFinancialSummary: () => void;
 }
 
+const actionButtonSx = {
+  width: 44,
+  height: 44,
+  borderRadius: 2,
+  transition: "background-color 0.15s ease, transform 0.15s ease",
+  "&:hover": {
+    backgroundColor: "action.hover",
+    transform: "translateY(-1px)",
+  },
+} as const;
+
 const ActionsPane: React.FC<ActionsPaneProps> = ({
   showRegistrationForm,
   onToggleRegistrationForm,
@@ -66,7 +71,6 @@ const ActionsPane: React.FC<ActionsPaneProps> = ({
     );
   }, [activeDoctorShift, queryClient]);
   // Placeholder permissions
-  const canRegisterPatient = true;
   const canManageDoctorShifts = authUser?.user_type !== 'تامين';
   const canManageDcotorCredits = authUser?.user_type !== 'تامين';
   const canViewInsuranceReport = authUser?.user_type === 'تامين';
@@ -74,79 +78,75 @@ const ActionsPane: React.FC<ActionsPaneProps> = ({
   const [showShiftSummaryDialog, setShowShiftSummaryDialog] = useState(false);
   const [isDoctorCreditsOpen, setIsDoctorCreditsOpen] = useState(false);
   const [isOnlineAppointmentsOpen, setIsOnlineAppointmentsOpen] = useState(false);
-  console.log(activeDoctorShift, 'activeDoctorShift')
+
   useEffect(() => {
     if (activeDoctorShift && activeDoctorShift.firebase_id) {
       fetchDoctorAppointments(activeDoctorShift.firebase_id, new Date().toISOString().split('T')[0])
         .then(appointments => {
           setOnlineAppointments(appointments);
-          console.log('Fetched appointments for active doctor shift:', appointments);
         })
         .catch(error => {
           console.error('Error fetching appointments for active doctor shift:', error);
         });
     }
   }, [activeDoctorShift]);
+
   return (
     <>
       <Box
         sx={{
           height: "100%",
+          width: 60,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          gap: 1,
-          padding: 1,
-          borderRight: 1,
-          overflow: "hidden",
-          boxShadow: 1,
+          gap: 0.5,
+          py: 1.5,
+          backgroundColor: "#ffffff",
+          borderRight: "1px solid #e2e8f0",
+          boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+          overflowY: "auto",
           direction: "rtl", // Arabic RTL direction
         }}
       >
-        {canViewGeneralReport && <Tooltip title="التقرير العام" placement="left">
-          <IconButton
-            onClick={() => {
-              const url = `${webUrl}reports/doctor-shifts/pdf?shift_id=${currentClinicShift?.id}&user_opened=${authUser?.id}`;
-              window.open(url, '_blank', 'noopener,noreferrer');
-              window.open(url, '_blank', 'noopener,noreferrer');
-            }}
-            sx={{ width: 44, height: 44, color: "success.main" }}
-          >
-            <FontAwesomeIcon icon={faSitemap} />
-          </IconButton>
-        </Tooltip>}
-
-        {/* {canRegisterPatient && (
-          <Tooltip title={showRegistrationForm ? "عرض مساحة العمل للمرضى" : "تسجيل مريض جديد"} placement="left">
+        {canViewGeneralReport && (
+          <Tooltip title="التقرير العام" placement="left">
             <IconButton
-              color={showRegistrationForm ? "primary" : "default"}
-              onClick={onToggleRegistrationForm}
-              sx={{ width: 44, height: 44 }}
+              onClick={() => {
+                const url = `${webUrl}reports/doctor-shifts/pdf?shift_id=${currentClinicShift?.id}&user_opened=${authUser?.id}`;
+                window.open(url, '_blank', 'noopener,noreferrer');
+              }}
+              sx={{ ...actionButtonSx, color: "success.main" }}
             >
-              {showRegistrationForm ? <LayoutGrid /> : <FontAwesomeIcon icon={faUserPlus} />}
+              <FontAwesomeIcon icon={faSitemap} />
             </IconButton>
           </Tooltip>
-        )} */}
+        )}
+
+        {(canManageDoctorShifts || canManageDcotorCredits) && (
+          <Divider flexItem sx={{ width: "60%", my: 0.5 }} />
+        )}
+
         {canManageDoctorShifts && (
-          <Tooltip title="  أطبائي" placement="left">
+          <Tooltip title="أطبائي" placement="left">
             <ManageDoctorShiftsDialog
               currentClinicShiftId={currentClinicShift?.id ?? null}
               currentUserId={1} // TODO: Get from auth context when available
               onDoctorShiftClosed={onDoctorShiftClosed}
               triggerButton={
-                <IconButton title="أطبائي" sx={{ width: 44, height: 44 }}>
+                <IconButton title="أطبائي" sx={actionButtonSx}>
                   <FontAwesomeIcon icon={faUserDoctor} />
                 </IconButton>
               }
             />
           </Tooltip>
         )}
-        {/* Doctor Credits Button */}
+
         {canManageDcotorCredits && (
           <Tooltip title="استحقاقات الأطباء" placement="left">
             <IconButton
               onClick={() => setIsDoctorCreditsOpen(true)}
-              sx={{ width: 44, height: 44, color: "info.main" }}
+              sx={{ ...actionButtonSx, color: "info.main" }}
               aria-label="استحقاقات الأطباء"
             >
               <BriefcaseMedical />
@@ -154,32 +154,30 @@ const ActionsPane: React.FC<ActionsPaneProps> = ({
           </Tooltip>
         )}
 
-        {/* Financial Summary Button */}
+        <Divider flexItem sx={{ width: "60%", my: 0.5 }} />
+
         <Tooltip title="الملخص المالي" placement="left">
           <IconButton
             onClick={onOpenFinancialSummary}
-            sx={{ width: 44, height: 44, color: "warning.main" }}
+            sx={{ ...actionButtonSx, color: "warning.main" }}
             aria-label="الملخص المالي"
           >
             <FontAwesomeIcon icon={faCalculator} />
           </IconButton>
         </Tooltip>
 
-        {/* Cash Reconciliation Button */}
         <Tooltip title="الفئات" placement="left">
           <IconButton
             onClick={() => {
-              console.log('Cash reconciliation button clicked');
               window.open(`./cash-reconciliation`, '_blank', 'noopener,noreferrer');
             }}
-            sx={{ width: 44, height: 44, color: "success.main" }}
+            sx={{ ...actionButtonSx, color: "success.main" }}
             aria-label="الفئات"
           >
             <FontAwesomeIcon icon={faMoneyBill} />
           </IconButton>
         </Tooltip>
 
-        {/* Insurance Report Button (visible for insurance users) */}
         {canViewInsuranceReport && (
           <Tooltip title="تقرير التأمين" placement="left">
             <IconButton
@@ -187,7 +185,7 @@ const ActionsPane: React.FC<ActionsPaneProps> = ({
                 const url = `${webUrl}reports/insurance/pdf`;
                 window.open(url, '_blank', 'noopener,noreferrer');
               }}
-              sx={{ width: 44, height: 44, color: "primary.main" }}
+              sx={{ ...actionButtonSx, color: "primary.main" }}
               aria-label="تقرير التأمين"
             >
               <FontAwesomeIcon icon={faBook} />
@@ -195,29 +193,29 @@ const ActionsPane: React.FC<ActionsPaneProps> = ({
           </Tooltip>
         )}
 
-
-
-
-
-
-
-
-        {authUser?.user_type !== 'خزنه موحده' && <Tooltip title="الحجوزات الإلكترونية" placement="left">
-          <IconButton
-            onClick={() => setIsOnlineAppointmentsOpen(true)}
-            disabled={!activeDoctorShift}
-            sx={{ width: 44, height: 44, color: "secondary.main" }}
-          >
-                      <Badge sx={{p:0,m:0}} anchorOrigin={{horizontal:'left'}} badgeContent={onlineAppointments.length} color="error" invisible={onlineAppointments.length === 0}>  
-
-            <FontAwesomeIcon icon={faGlobe} />
-            </Badge>
-          </IconButton>
-        </Tooltip>}
-
-
+        {authUser?.user_type !== 'خزنه موحده' && (
+          <>
+            <Divider flexItem sx={{ width: "60%", my: 0.5 }} />
+            <Tooltip title="الحجوزات الإلكترونية" placement="left">
+              <IconButton
+                onClick={() => setIsOnlineAppointmentsOpen(true)}
+                disabled={!activeDoctorShift}
+                sx={{ ...actionButtonSx, color: "secondary.main" }}
+              >
+                <Badge
+                  sx={{ p: 0, m: 0 }}
+                  anchorOrigin={{ horizontal: 'left', vertical: 'top' }}
+                  badgeContent={onlineAppointments.length}
+                  color="error"
+                  invisible={onlineAppointments.length === 0}
+                >
+                  <FontAwesomeIcon icon={faGlobe} />
+                </Badge>
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
       </Box>
-
 
       {currentClinicShift && (
         <ShiftSummaryDialog
@@ -245,8 +243,6 @@ const ActionsPane: React.FC<ActionsPaneProps> = ({
         activeDoctorShift={activeDoctorShift}
         onVisitAdded={handleVisitAdded}
       />
-
-
     </>
   );
 };

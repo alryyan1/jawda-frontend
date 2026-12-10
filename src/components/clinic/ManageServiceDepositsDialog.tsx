@@ -53,6 +53,8 @@ interface DepositItemFormValues {
   amount: string;
   payment_method_id: number;
   payment_method_name?: string;
+  reference_number?: string;
+  notes?: string;
   user_name?: string;
   created_at?: string;
   user_id: number;
@@ -96,6 +98,8 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
   const [isAddDepositDialogOpen, setIsAddDepositDialogOpen] = useState(false);
   const [newDepositAmount, setNewDepositAmount] = useState("");
   const [newDepositPaymentMethodId, setNewDepositPaymentMethodId] = useState<number | "">("");
+  const [newDepositReferenceNumber, setNewDepositReferenceNumber] = useState("");
+  const [newDepositNotes, setNewDepositNotes] = useState("");
   const {can, hasRole} = useAuthorization();
   // Query for deposits
   const { data: existingDeposits = [], isLoading: isLoadingDeposits } = useQuery<RequestedServiceDeposit[], Error>({
@@ -121,6 +125,8 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
       amount: String(dep.amount),
       payment_method_id: dep.payment_method_id ?? defaultPaymentMethodId ?? 0,
       payment_method_name: dep.payment_method?.name,
+      reference_number: dep.reference_number ?? "",
+      notes: dep.notes ?? "",
       user_name: dep.user?.name || "غير معروف",
       created_at: dep.created_at
 
@@ -159,6 +165,8 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
       setIsAddDepositDialogOpen(false);
       setNewDepositAmount("");
       setNewDepositPaymentMethodId("");
+      setNewDepositReferenceNumber("");
+      setNewDepositNotes("");
       handleQueryInvalidation();
     },
     onError: (err) => toast.error(err.response?.data?.message || "فشل إنشاء الدفعة"),
@@ -197,6 +205,8 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
       id: rowData.id,
       amount: rowData.amount,
       payment_method_id: rowData.payment_method_id,
+      reference_number: rowData.reference_number || null,
+      notes: rowData.notes || null,
     };
 
     updateMutation.mutate(payload);
@@ -228,10 +238,12 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
     const payload: Omit<RequestedServiceDepositFormData, "id"> = {
       amount: newDepositAmount,
       payment_method_id: newDepositPaymentMethodId,
+      reference_number: newDepositReferenceNumber || null,
+      notes: newDepositNotes || null,
     };
 
     createMutation.mutate(payload);
-  }, [newDepositAmount, newDepositPaymentMethodId, currentClinicShift?.id, createMutation]);
+  }, [newDepositAmount, newDepositPaymentMethodId, newDepositReferenceNumber, newDepositNotes, currentClinicShift?.id, createMutation]);
 
   const handleDelete = useCallback((deposit: DepositItemFormValues) => {
     if (!isOpen) return;
@@ -288,6 +300,12 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
                         <TableCell align="center" sx={{ width: 100, fontSize: '1.1rem', fontWeight: 700 }}>
                            الدفع
                         </TableCell>
+                        <TableCell align="center" sx={{ width: 140, fontSize: '1.1rem', fontWeight: 700 }}>
+                          الرقم المرجعي
+                        </TableCell>
+                        <TableCell align="center" sx={{ width: 160, fontSize: '1.1rem', fontWeight: 700 }}>
+                          ملاحظات
+                        </TableCell>
                         <TableCell align="center" sx={{ display: { xs: 'none', sm: 'table-cell' }, fontSize: '1.1rem', fontWeight: 700 }}>
                           المستخدم
                         </TableCell>
@@ -320,6 +338,22 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
                                 </MenuItem>
                               ))}
                             </Select>
+                          </TableCell>
+                          <TableCell align="center">
+                            <TextField
+                              value={deposit.reference_number || ""}
+                              onChange={(e) => updateDeposit(index, 'reference_number', e.target.value)}
+                              size="small"
+                              sx={{ minWidth: 120, fontSize: '1rem' }}
+                            />
+                          </TableCell>
+                          <TableCell align="center">
+                            <TextField
+                              value={deposit.notes || ""}
+                              onChange={(e) => updateDeposit(index, 'notes', e.target.value)}
+                              size="small"
+                              sx={{ minWidth: 140, fontSize: '1rem' }}
+                            />
                           </TableCell>
                           <TableCell align="center" sx={{ display: { xs: 'none', sm: 'table-cell' }, fontSize: '1rem', fontWeight: 600 }}>
                             <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '1rem' }}>
@@ -397,6 +431,8 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
         setIsAddDepositDialogOpen(false);
         setNewDepositAmount("");
         setNewDepositPaymentMethodId("");
+        setNewDepositReferenceNumber("");
+        setNewDepositNotes("");
       }}
       maxWidth="sm"
       fullWidth
@@ -433,6 +469,20 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
               ))}
             </Select>
           </FormControl>
+          <TextField
+            label="الرقم المرجعي"
+            value={newDepositReferenceNumber}
+            onChange={(e) => setNewDepositReferenceNumber(e.target.value)}
+            fullWidth
+          />
+          <TextField
+            label="ملاحظات"
+            value={newDepositNotes}
+            onChange={(e) => setNewDepositNotes(e.target.value)}
+            fullWidth
+            multiline
+            minRows={2}
+          />
         </Box>
       </DialogContent>
       <DialogActions>
@@ -441,6 +491,8 @@ const ManageServiceDepositsDialog: React.FC<ManageServiceDepositsDialogProps> = 
             setIsAddDepositDialogOpen(false);
             setNewDepositAmount("");
             setNewDepositPaymentMethodId("");
+            setNewDepositReferenceNumber("");
+            setNewDepositNotes("");
           }}
           variant="outlined"
         >

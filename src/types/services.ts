@@ -77,6 +77,8 @@ export interface RequestedServiceDeposit {
   is_bank: boolean;
   payment_method_id?: number | null;
   payment_method?: PaymentMethod | null;
+  reference_number?: string | null;
+  notes?: string | null;
   is_claimed: boolean; // For reconciliation later
   shift_id: number;
   created_at: string;
@@ -97,6 +99,8 @@ export interface RequestedServiceDeposit {
   is_bank: boolean;
   payment_method_id?: number | null;
   payment_method?: PaymentMethod | null;
+  reference_number?: string | null;
+  notes?: string | null;
   is_claimed: boolean; // For reconciliation
   shift_id: number;
   created_at: string;
@@ -107,6 +111,8 @@ export interface RequestedServiceDepositFormData {
   id?: number; // For updates
   amount: string; // Input as string
   payment_method_id: number;
+  reference_number?: string | null;
+  notes?: string | null;
   // shift_id and user_id will usually be set by the backend or from context
 }
 

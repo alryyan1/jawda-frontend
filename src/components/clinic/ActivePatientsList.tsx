@@ -3,8 +3,9 @@ import React, { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Patient } from "../../types/patients";
 import type { ActivePatientVisit } from "@/types/patients";
-import { Loader2, Users, ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { AlertCircle, Loader2, Users, ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { getActiveClinicPatients } from "@/services/clinicService";
 import ActivePatientCard from "./ActivePatientCard";
 import PatientInfoDialog from "./PatientInfoDialog";
@@ -51,6 +52,7 @@ const ActivePatientsList: React.FC<ActivePatientsListProps> = ({
   const nextShiftId = adjacentShifts?.next_id ?? null;
 
   const targetDoctorShiftId = currentDisplayedShiftId ?? doctorShiftId;
+  const isViewingCurrentShift = currentDisplayedShiftId === doctorShiftId;
 
   const {
     data: visits,
@@ -83,28 +85,38 @@ const ActivePatientsList: React.FC<ActivePatientsListProps> = ({
   const handleProfileClickForList = (visit: DoctorVisit) => {
     setPatientInfoVisit(visit);
     setShowPatientInfoDialog(true);
-    console.log(visit,'visit')
   };
 
   if (isLoading && !isFetching) {
     // Show main loader only on initial load of new filter/page
     return (
-      <div className="flex justify-center items-center h-40 pt-10">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="text-sm">جاري تحميل المرضى...</p>
       </div>
     );
   }
 
   if (isError) {
     return (
-      <p className="text-destructive p-4">
-        فشل في جلب قائمة المرضى النشطين: {error.message}
-      </p>
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+        <AlertCircle className="h-8 w-8 text-red-500" />
+        <p className="text-sm font-semibold text-red-600">فشل في جلب قائمة المرضى النشطين</p>
+        <p className="text-xs text-slate-500">{error.message}</p>
+      </div>
     );
   }
 
   const visitsList = Array.isArray(visits) ? visits : [];
-  console.log(visitsList,'visitsList')
+  const visiblePatients = visitsList.filter((visit) => {
+    if (visit.patient.company_id == null && user?.user_type === 'تامين') {
+      return false;
+    }
+    if (visit.company && user?.user_type === 'خزنه موحده') {
+      return false;
+    }
+    return true;
+  });
 
   const handlePreviousShift = () => {
     if (previousShiftId) {
@@ -129,75 +141,76 @@ const ActivePatientsList: React.FC<ActivePatientsListProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Navigation Buttons */}
+    <div className="flex h-full flex-col" dir="rtl">
+      {/* Shift navigation toolbar */}
       {doctorShiftId && (
-        <div className="flex items-center justify-center gap-2 p-2 border-b bg-card">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handlePreviousShift}
-            disabled={!canNavigatePrevious}
-            className="h-8 w-8"
-            title="الوردية السابقة"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <span className="text-xs text-muted-foreground px-2">
-            {currentDisplayedShiftId !== doctorShiftId ? (
-              <span>ID: {currentDisplayedShiftId}</span>
-            ) : (
-              'الحالية'
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handlePreviousShift}
+              disabled={!canNavigatePrevious}
+              className="h-7 w-7 rounded-md border-slate-200 text-slate-500 hover:bg-slate-100"
+              title="الوردية السابقة"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleNextShift}
+              disabled={!canNavigateNext}
+              className="h-7 w-7 rounded-md border-slate-200 text-slate-500 hover:bg-slate-100"
+              title="الوردية التالية"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-1 text-xs font-semibold",
+              isViewingCurrentShift
+                ? "bg-blue-50 text-blue-600"
+                : "bg-amber-50 text-amber-600"
             )}
-          </span>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handleNextShift}
-            disabled={!canNavigateNext}
-            className="h-8 w-8"
-            title="الوردية التالية"
           >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
+            {isViewingCurrentShift ? 'الوردية الحالية' : `وردية سابقة #${currentDisplayedShiftId}`}
+          </span>
+
           <Button
             variant="outline"
             size="sm"
             onClick={() => handleViewReport(targetDoctorShiftId!)}
             disabled={!targetDoctorShiftId}
-            className="h-8"
+            className="h-7 gap-1 rounded-md border-slate-200 text-slate-600 hover:bg-slate-100"
             title="عرض التقرير"
           >
-            <FileText className="h-4 w-4 ml-2" />
-            عرض التقرير
+            <FileText className="h-3.5 w-3.5" />
+            التقرير
           </Button>
         </div>
       )}
+
       {isFetching && (
-        <div className="text-xs text-muted-foreground p-1 text-center">
-          <Loader2 className="inline h-3 w-3 animate-spin ltr:mr-1 rtl:ml-1" />
+        <div className="mb-2 flex items-center justify-center gap-1.5 text-xs text-slate-400">
+          <Loader2 className="h-3 w-3 animate-spin" />
           جاري تحديث القائمة...
         </div>
       )}
-      {visitsList.length === 0 && !isLoading && !isFetching ? (
-        <div className="flex-grow flex flex-col items-center justify-center text-center text-muted-foreground p-6 border rounded-lg bg-card">
-          <Users className="h-16 w-16 text-muted-foreground/30 mb-4" />
-          <p>لا يوجد مرضى نشطين</p>
-          <p className="text-xs mt-1">جرب اختيار طبيب مختلف</p>
+
+      {visiblePatients.length === 0 && !isLoading && !isFetching ? (
+        <div className="flex flex-grow flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center">
+          <Users className="mb-2 h-10 w-10 text-slate-300" />
+          <p className="text-sm font-medium text-slate-500">لا يوجد مرضى نشطين</p>
+          <p className="text-xs text-slate-400">جرب اختيار طبيب مختلف</p>
         </div>
       ) : (
-        <div className="flex-grow relative">
-          <div className="absolute inset-0 overflow-y-auto scrollbar-thin scrollbar-thumb-muted-foreground/20 hover:scrollbar-thumb-muted-foreground/30 scrollbar-track-transparent">
-            <div style={{direction:'rtl'}} className="grid grid-cols-[repeat(auto-fit,300px)] gap-3 p-3 justify-start">
-              {visitsList.filter(visit =>  {
-                if(visit.patient.company_id == null && user?.user_type == 'تامين'){
-                  return false;
-                }
-                if(visit.patient.company && user?.user_type == 'خزنه موحده'){
-                  return false;
-                }
-                return true;
-              }).map((visit: ActivePatientVisit) => (
+        <div className="relative flex-grow">
+          <div className="absolute inset-0 overflow-y-auto">
+            <div className="grid grid-cols-[repeat(auto-fit,300px)] justify-start gap-2.5 p-1">
+              {visiblePatients.map((visit: ActivePatientVisit) => (
                 <ActivePatientCard
                   key={visit.id}
                   visit={visit}
@@ -211,8 +224,8 @@ const ActivePatientsList: React.FC<ActivePatientsListProps> = ({
           </div>
         </div>
       )}
-      
-      <PatientInfoDialog 
+
+      <PatientInfoDialog
         isOpen={showPatientInfoDialog}
         onOpenChange={setShowPatientInfoDialog}
         visit={patientInfoVisit}

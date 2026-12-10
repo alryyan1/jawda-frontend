@@ -26,6 +26,7 @@ import apiClient from '@/services/api';
 import AddSubcompanyDialog from '@/components/companies/AddSubcompanyDialog';
 import AddCompanyRelationDialog from '@/components/companies/AddCompanyRelationDialog';
 import { useAuthorization } from '@/hooks/useAuthorization';
+import { useAuth } from '@/contexts/AuthContext';
 import { getSettings } from '@/services/settingService';
 import smsService from '@/services/smsService';
 
@@ -73,6 +74,7 @@ const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = ({
   onSearchQueryChange
 }) => {
   const queryClient = useQueryClient();
+  const { currentClinicShift } = useAuth();
   const { data: settings } = useQuery({
     queryKey: ['settings'],
     queryFn: getSettings,
@@ -119,6 +121,10 @@ const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = ({
   const { can } = useAuthorization();
   // Alert state
   const [alert, setAlert] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+
+  // Registering a new patient is only allowed against the currently open clinic
+  // shift — not a previous one browsed via the header shift picker.
+  const isCurrentShift = !!activeDoctorShift?.shift_id && activeDoctorShift.shift_id === currentClinicShift?.id;
 
   // Update isCompanySelected when company_id changes
   useEffect(() => {
@@ -242,6 +248,11 @@ const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = ({
     
     if (!activeDoctorShift?.doctor_id) {
       setAlert({ type: 'error', message: 'حدث خطأ' });
+      return;
+    }
+
+    if (!isCurrentShift) {
+      setAlert({ type: 'error', message: 'لا يمكن تسجيل مريض لوردية سابقة' });
       return;
     }
 
@@ -585,11 +596,17 @@ const PatientRegistrationForm: React.FC<PatientRegistrationFormProps> = ({
                 type="submit"
                 variant="contained"
                 fullWidth
-                disabled={isSubmitting || !activeDoctorShift?.doctor_id}
+                disabled={isSubmitting || !activeDoctorShift?.doctor_id || !isCurrentShift}
                 startIcon={isSubmitting ? <CircularProgress size={20} /> : null}
               >
                 {isSubmitting ? 'جاري التسجيل...' : 'تسجيل المريض'}
               </Button>
+
+              {activeDoctorShift?.doctor_id && !isCurrentShift && (
+                <FormHelperText error sx={{ textAlign: 'center', mt: -1 }}>
+                  لا يمكن تسجيل مريض جديد لوردية سابقة
+                </FormHelperText>
+              )}
             </Box>
           </Box>
         </CardContent>

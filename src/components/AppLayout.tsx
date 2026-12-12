@@ -11,6 +11,16 @@ import { useThemeMode } from "../contexts/ThemeModeContext";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetTrigger } from "@/components/ui/sheet";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -70,6 +80,9 @@ import {
   Percent,
   Phone,
   ShieldAlert,
+  Power,
+  Loader2,
+  Undo2,
 } from "lucide-react";
 import { Toaster } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,7 +103,8 @@ import {
   PdfPreviewVisibilityProvider,
   usePdfPreviewVisibility,
 } from "../contexts/PdfPreviewVisibilityContext";
-import { getCurrentOpenShift, getShiftsList } from "@/services/shiftService";
+import { getShiftsList } from "@/services/shiftService";
+import { useShiftManagement } from "@/hooks/useShiftManagement";
 import dayjs from "dayjs";
 import {
   ShiftSelectionProvider,
@@ -208,6 +222,7 @@ export const allMainNavItems: NavItem[] = [
   { to: "/lab-reception", label: "استقبال المختبر", icon: Microscope },
   { to: "/lab-sample-collection", label: "جمع العينات", icon: Syringe },
   { to: "/lab-workstation", label: "نتائج المختبر", icon: FlaskConical },
+  { to: "/lab-refund-requests", label: "طلبات استرجاع المختبر", icon: Undo2 },
   // { to: '/laboratory/offers', label: 'عروض التحاليل', icon: Package },
   { to: "/patients", label: "المرضى", icon: Users },
   { to: "/cash-reconciliation", label: "الفئات الماليه", icon: CreditCard },
@@ -575,14 +590,6 @@ const AppLayout: React.FC = () => {
   const [isRealtimeEnabled, setIsRealtimeEnabled] = useState(
     realtimeService.isEnabled(),
   );
-  // Current general shift status for app-wide indicator
-  const { data: currentOpenShift } = useQuery({
-    queryKey: ["currentOpenShift"],
-    queryFn: getCurrentOpenShift,
-    // Removed refetchInterval - fetch only once
-  });
-  // console.log(currentOpenShift,'currentOpenShift')
-
   // Monitor realtime connection status
   useEffect(() => {
     const checkConnection = () => {
@@ -629,16 +636,19 @@ const AppLayout: React.FC = () => {
     isCollapsed,
     onClick,
   }) => {
-    const linkContent = (
+    const renderLinkContent = (isActive: boolean) => (
       <>
         <item.icon
-          className={cn("h-5 w-5 flex-shrink-0 ", !isCollapsed && "ml-3")}
+          className={cn(
+            "h-[18px] w-[18px] flex-shrink-0",
+            !isCollapsed && "ml-3",
+            isActive
+              ? "text-blue-600 dark:text-blue-400"
+              : "text-slate-400 dark:text-slate-500",
+          )}
         />
         {!isCollapsed && (
-          <span
-            className="text-black! font-bold"
-            style={{ fontWeight: "bold" }}
-          >
+          <span className={cn("truncate", isActive ? "font-semibold" : "font-medium")}>
             {item.label}
           </span>
         )}
@@ -651,29 +661,31 @@ const AppLayout: React.FC = () => {
         onClick={onClick}
         className={({ isActive }) =>
           cn(
-            "flex items-center rounded-md text-sm font-medium transition-colors h-10",
-            isCollapsed ? "justify-center px-2" : "px-3 py-2.5",
+            "group flex h-10 items-center rounded-lg text-sm transition-colors duration-150",
+            isCollapsed ? "justify-center px-2" : "px-3",
             isActive
-              ? "bg-blue-300 text-white!  shadow-sm "
-              : "text-foreground/70 ",
+              ? "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400"
+              : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100",
           )
         }
         end={item.to === "/"} // `end` prop for exact match, esp. for home '/'
       >
-        {isCollapsed ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="flex items-center justify-center w-full h-full">
-                {linkContent}
-              </div>
-            </TooltipTrigger>
-            <TooltipContent side="left" sideOffset={5}>
-              <p>{item.label}</p>
-            </TooltipContent>
-          </Tooltip>
-        ) : (
-          linkContent
-        )}
+        {({ isActive }) =>
+          isCollapsed ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex items-center justify-center w-full h-full">
+                  {renderLinkContent(isActive)}
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side="left" sideOffset={5}>
+                <p>{item.label}</p>
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            renderLinkContent(isActive)
+          )
+        }
       </NavLink>
     );
   };
@@ -683,13 +695,12 @@ const AppLayout: React.FC = () => {
   }) => {
     // Get filtered navigation items based on user's nav_items or user_type defaults
     const filteredMainNavItems = getMainNavItems(user);
-    console.log(filteredMainNavItems,'filteredMainNavItems')
     return (
       <div className="flex flex-col h-full">
         <ScrollArea className="flex-1 min-h-0">
           {" "}
           {/* Changed from flex-grow to flex-1 min-h-0 for proper flex behavior */}
-          <nav style={{ direction: "rtl" }} className="space-y-1 p-2">
+          <nav style={{ direction: "rtl" }} className="space-y-0.5 px-2.5 py-3">
             {filteredMainNavItems.map((item) => (
               <NavLinkItem
                 key={item.to}
@@ -719,6 +730,29 @@ const AppLayout: React.FC = () => {
       isFavoriteServiceGroupsDialogOpen,
       setIsFavoriteServiceGroupsDialogOpen,
     ] = useState(false);
+
+    // Power button: open/close the general shift — same action as the
+    // dashboard's shift card (see useShiftManagement for the shared logic).
+    const {
+      currentOpenShift,
+      openShiftMutation,
+      closeShiftMutation,
+    } = useShiftManagement();
+    const [isCloseShiftConfirmOpen, setIsCloseShiftConfirmOpen] = useState(false);
+    const isShiftOpen = currentOpenShift?.is_closed === false;
+    const handlePowerButtonClick = () => {
+      if (isShiftOpen) {
+        setIsCloseShiftConfirmOpen(true);
+      } else {
+        openShiftMutation.mutate();
+      }
+    };
+    const handleConfirmCloseShift = () => {
+      if (currentOpenShift) {
+        closeShiftMutation.mutate(currentOpenShift.id);
+      }
+      setIsCloseShiftConfirmOpen(false);
+    };
 
     // Header shift picker — lets the lab reception queue show a shift other
     // than the currently open one (see ShiftSelectionContext).
@@ -779,15 +813,23 @@ const AppLayout: React.FC = () => {
             style={{ direction: "rtl" }}
             className={cn(
               "hidden md:flex flex-col flex-shrink-0 border-l border-border bg-card transition-all duration-300 ease-in-out overflow-y-auto",
-              isDesktopSidebarCollapsed ? "w-16" : "w-[200px]",
+              isDesktopSidebarCollapsed ? "w-16" : "w-[220px]",
             )}
           >
             <div
-        
+              className={cn(
+                "flex h-14 flex-shrink-0 items-center border-b border-border",
+                isDesktopSidebarCollapsed ? "justify-center px-0" : "gap-2.5 px-4",
+              )}
             >
-        
-             
-                {!isDesktopSidebarCollapsed && <span >نظام جودة الطبي</span>}
+              <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg  overflow-hidden">
+                <img src="/logo.png" alt="جودة الطبي" className="h-full w-full object-cover" />
+              </div>
+              {!isDesktopSidebarCollapsed && (
+                <span className="truncate text-[15px] font-bold text-foreground">
+                  نظام جودة الطبي
+                </span>
+              )}
             </div>
             <SidebarContent />
             <div className="p-2 border-t border-border mt-auto">
@@ -874,31 +916,61 @@ const AppLayout: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2 sm:gap-3">
-                {/* Shift Status Indicator */}
+                {/* Shift Power Button — opens/closes the general shift, same
+                    action as the dashboard's shift card. Green when a shift
+                    is open, red when closed. */}
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div
-                      className="h-3 w-3 rounded-full"
-                      aria-label="shift-status"
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={handlePowerButtonClick}
+                      disabled={openShiftMutation.isPending || closeShiftMutation.isPending}
+                      className={cn(
+                        "h-8 w-8 rounded-full",
+                        isShiftOpen
+                          ? "text-green-600 hover:bg-green-100 hover:text-green-700 dark:text-green-400 dark:hover:bg-green-900/30"
+                          : "text-red-600 hover:bg-red-100 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-900/30",
+                      )}
+                      aria-label="shift-power-toggle"
                     >
-                      <div
-                        className={cn(
-                          "h-3 w-3 rounded-full",
-                          currentOpenShift?.is_closed == false
-                            ? "bg-green-500"
-                            : "bg-red-500",
-                        )}
-                      />
-                    </div>
+                      {openShiftMutation.isPending || closeShiftMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Power className="h-4 w-4" />
+                      )}
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent>
                     <p>
-                      {currentOpenShift?.is_closed == false
-                        ? "الوردية مفتوحة"
-                        : "لا توجد وردية مفتوحة"}
+                      {isShiftOpen
+                        ? "الوردية مفتوحة — اضغط للإغلاق"
+                        : "لا توجد وردية مفتوحة — اضغط للفتح"}
                     </p>
                   </TooltipContent>
                 </Tooltip>
+                <AlertDialog
+                  open={isCloseShiftConfirmOpen}
+                  onOpenChange={setIsCloseShiftConfirmOpen}
+                >
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>تأكيد إغلاق الوردية</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        هل أنت متأكد من إغلاق الوردية الحالية؟
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>إلغاء</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={handleConfirmCloseShift}
+                        className="bg-destructive hover:bg-destructive/90"
+                      >
+                        تأكيد وإغلاق
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
 
                 {/* Recent Shifts Picker — overrides which shift's queue the lab
                     reception page displays (see ShiftSelectionContext). */}

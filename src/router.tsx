@@ -52,6 +52,7 @@ import ChildTestsManagementPage from "./pages/lab/ChildTestsManagementPage";
 import LabPriceListPage from "./pages/settings/LabPriceListPage";
 import CompanyMainTestContractsPage from "./pages/companies/CompanyMainTestContractsPage";
 import LabWorkstationPage from "./pages/lab/LabWorkstationPage";
+import LabRefundRequestsPage from "./pages/lab/LabRefundRequestsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import ProfilePage from "./pages/ProfilePage";
 import ClinicShiftSummaryReportPage from "./pages/reports/ClinicShiftSummaryReportPage";
@@ -172,6 +173,10 @@ const router = createBrowserRouter([
           {
             path: "lab-workstation",
             element: <LabWorkstationPage />,
+          },
+          {
+            path: "lab-refund-requests",
+            element: <LabRefundRequestsPage />,
           },
           // Doctors Module
           {

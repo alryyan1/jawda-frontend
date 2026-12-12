@@ -17,6 +17,8 @@ export type PermissionName =
   | 'الغاء سداد فحص'              // Cancel test payment
   | 'تخفيض فحص'                   // Reduce test
   | 'حذف فحص مضاف'                // Delete added test
+  | 'طلب استرجاع فحص'             // Request a test refund
+  | 'تطبيق استرجاع فحص'           // Apply a test refund
   | 'تحقيق نتيجه'                 // Achieve result
   | 'طباعه نتيجه'                 // Print result
 

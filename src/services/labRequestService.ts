@@ -1,7 +1,7 @@
 // src/services/labRequestService.ts
 import apiClient from "./api";
 import type { MainTestStripped } from "../types/labTests"; // For available tests
-import type { LabRequest, DoctorVisit, RequestedOrganism } from "../types/visits"; // Or where LabRequest type is defined
+import type { LabRequest, LabRequestRefund, DoctorVisit, RequestedOrganism } from "../types/visits"; // Or where LabRequest type is defined
 
 const VISIT_BASE_URL = "/visits"; // Assuming lab requests are nested under visits
 const LABREQUEST_BASE_URL = "/labrequests"; // For direct operations on lab requests
@@ -117,6 +117,44 @@ export const cancelLabRequest = async (labRequestId: number): Promise<void> => {
 
 export const unpayLabRequest = async (labRequestId: number): Promise<void> => {
   await apiClient.post(`${LABREQUEST_BASE_URL}/${labRequestId}/unpay`);
+};
+
+/** Requests a refund for a paid lab request. Does not move money — see applyLabRequestRefund. */
+export const requestLabRequestRefund = async (
+  labRequestId: number,
+  payload: { reason?: string }
+): Promise<LabRequestRefund> => {
+  const response = await apiClient.post<{ data: LabRequestRefund }>(
+    `${LABREQUEST_BASE_URL}/${labRequestId}/refund-requests`,
+    payload
+  );
+  return response.data.data;
+};
+
+export interface LabRequestRefundFilters {
+  status?: "pending" | "applied" | "all";
+  shift_id?: number;
+  patient_name?: string;
+}
+
+/** Lists refund requests; defaults to pending ones awaiting approval. */
+export const getLabRequestRefunds = async (filters: LabRequestRefundFilters = {}): Promise<LabRequestRefund[]> => {
+  const response = await apiClient.get<{ data: LabRequestRefund[] }>("/lab-request-refunds", {
+    params: { status: "pending", ...filters },
+  });
+  return response.data.data;
+};
+
+/** Applies a pending refund request: reverses the lab request's payment. */
+export const applyLabRequestRefund = async (
+  refundId: number,
+  payload: { payment_method_id: number }
+): Promise<LabRequestRefund> => {
+  const response = await apiClient.post<{ data: LabRequestRefund }>(
+    `/lab-request-refunds/${refundId}/apply`,
+    payload
+  );
+  return response.data.data;
 };
 
 export const updateAllLabRequestsBankak = async (visitId: number, paymentMethodId: number): Promise<DoctorVisit> => {

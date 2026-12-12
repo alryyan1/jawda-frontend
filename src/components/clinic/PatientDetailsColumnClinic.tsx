@@ -8,15 +8,26 @@ import PatientCompanyDetails from "../lab/reception/PatientCompanyDetails";
 import PdfPreviewDialog from "../common/PdfPreviewDialog";
 import FileVisitsDialog from "../doctor-portal/FileVisitsDialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Loader2, DollarSign, FileText, Printer, Phone, CalendarDays, Copy, Stethoscope, User, FolderOpen, History } from "lucide-react";
+import {
+  Loader2,
+  DollarSign,
+  FileText,
+  Printer,
+  Phone,
+  CalendarDays,
+  Copy,
+  Stethoscope,
+  User,
+  FolderOpen,
+  History,
+  AlertCircle,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import realtimeService from "@/services/realtimeService";
 import { useAuthorization } from "@/hooks/useAuthorization";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import apiClient from "@/services/api";
-import { Divider } from "@mui/material";
 
 export interface PatientDetailsColumnClinicProps {
   visitId: number | null;
@@ -31,18 +42,50 @@ export interface PatientDetailsColumnClinicRef {
   triggerPayAll: () => void;
 }
 
-const InfoCell = ({ icon, label, value }: { icon: React.ReactNode; label: string; value?: string | null }) => (
-  <div className="flex items-center gap-1 min-w-0 py-0.5">
-    <span className="text-muted-foreground shrink-0">{icon}</span>
-    <span className=" text-muted-foreground shrink-0">{label}:</span>
-    <span className=" font-medium truncate text-foreground">{value ?? "-"}</span>
+const InfoField = ({
+  icon,
+  label,
+  value,
+  extra,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value?: string | null;
+  extra?: React.ReactNode;
+}) => (
+  <div className="min-w-0 border-b border-border/70 pb-1">
+    <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+      <span className="shrink-0 text-muted-foreground/80">{icon}</span>
+      <span>{label}</span>
+    </div>
+    <div className="mt-0.5 flex items-center gap-1.5">
+      <span className="truncate text-xs font-semibold text-foreground">{value ?? "—"}</span>
+      {extra}
+    </div>
   </div>
 );
 
-const StatCell = ({ label, value, className }: { label: string; value: number; className?: string }) => (
-  <div className="flex flex-col items-center py-2">
-    <span className="text-[10px] text-muted-foreground mb-0.5">{label}</span>
-    <span className={cn("text-sm font-bold tabular-nums", className)}>{value.toLocaleString()}</span>
+const SummaryCell = ({
+  label,
+  value,
+  tone = "neutral",
+}: {
+  label: string;
+  value: number;
+  tone?: "neutral" | "success" | "danger";
+}) => (
+  <div className="flex flex-col items-center justify-center gap-0.5 py-2">
+    <span className="text-[10px] text-muted-foreground">{label}</span>
+    <span
+      className={cn(
+        "text-sm font-bold tabular-nums",
+        tone === "success" && "text-green-700 dark:text-green-400",
+        tone === "danger" && "text-red-600 dark:text-red-400",
+        tone === "neutral" && "text-foreground"
+      )}
+    >
+      {value.toLocaleString()}
+    </span>
   </div>
 );
 
@@ -185,27 +228,27 @@ const PatientDetailsColumnClinic = forwardRef<PatientDetailsColumnClinicRef, Pat
 
   if (!visitId) {
     return (
-      <div className="flex flex-col h-full w-full items-center justify-center gap-2 p-4 text-muted-foreground">
-        <FileText className="h-10 w-10 opacity-40" />
-        <p className="text-sm">اختر مريضاً لعرض التفاصيل</p>
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
+        <FileText className="h-10 w-10 text-slate-300" />
+        <p className="text-sm font-medium text-slate-500">اختر مريضاً لعرض التفاصيل</p>
       </div>
     );
   }
 
   if (isLoadingVisit || isLoadingServices || isLoadingLab) {
     return (
-      <div className="flex flex-col h-full w-full items-center justify-center gap-2 p-4">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">جاري التحميل...</p>
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4">
+        <Loader2 className="h-7 w-7 animate-spin text-blue-500" />
+        <p className="text-sm text-slate-400">جاري التحميل...</p>
       </div>
     );
   }
 
   if (!visit) {
     return (
-      <div className="flex flex-col h-full w-full items-center justify-center gap-2 p-4 text-muted-foreground">
-        <FileText className="h-10 w-10 opacity-40" />
-        <p className="text-sm">الزيارة غير موجودة</p>
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
+        <AlertCircle className="h-10 w-10 text-red-300" />
+        <p className="text-sm font-medium text-slate-500">الزيارة غير موجودة</p>
       </div>
     );
   }
@@ -229,6 +272,7 @@ const PatientDetailsColumnClinic = forwardRef<PatientDetailsColumnClinicRef, Pat
 
   const patientName = visit.patient?.name;
   const serial = visit.id?.toString();
+  const hasBalance = totalBalance > 0.009;
 
   const handleCopySerial = async () => {
     if (!serial) return;
@@ -240,90 +284,103 @@ const PatientDetailsColumnClinic = forwardRef<PatientDetailsColumnClinicRef, Pat
 
   return (
     <>
-      <div className="flex flex-col h-full w-full p-2 gap-2 bg-background overflow-y-auto">
+      <div className="flex h-full w-full flex-col gap-1 overflow-y-auto bg-background p-1">
 
         {/* Patient Header */}
-        <div className="flex items-center gap-2 pb-2 border-b border-border">
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-center leading-tight truncate text-foreground">{patientName}</p>
-            <div className="flex items-center gap-1 mt-0.5">
-              <span className="text-[11px] text-muted-foreground">#{serial}</span>
-              <button onClick={handleCopySerial} className="p-0.5 hover:bg-muted rounded transition-colors" title="نسخ المتسلسل">
-                <Copy size={11} className="text-muted-foreground" />
-              </button>
-            </div>
+        <div className="border-b border-border pb-2">
+          <p className="truncate text-base font-semibold leading-tight text-foreground">{patientName}</p>
+          <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+            <span>رقم الزيارة: {serial}</span>
+            <button
+              onClick={handleCopySerial}
+              className="text-muted-foreground transition-colors hover:text-foreground"
+              title="نسخ رقم الزيارة"
+            >
+              <Copy size={11} />
+            </button>
           </div>
         </div>
 
-        {/* Info Grid */}
-        <div className="grid grid-cols-1 gap-x-3 border-b border-border pb-2">
-          <InfoCell icon={<Stethoscope size={11} />} label="الطبيب" value={visit.doctor?.name} />
-          <Divider/>
-          <div className="flex items-center gap-1.5 min-w-0 py-0.5">
-            <InfoCell icon={<FolderOpen size={11} />} label="رقم الملف" value={visit.file_id?.toString()} />
-            {!!visit.file_visits_count && visit.file_visits_count > 1 && (
-              <Badge
-                onClick={() => setIsFileVisitsOpen(true)}
-                className="h-4 px-1.5 gap-0.5 text-[0.62rem] font-medium cursor-pointer"
-              >
-                <History size={9} />
-                {visit.file_visits_count}
-              </Badge>
-            )}
+        {/* Visit Information */}
+        <div>
+          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            بيانات الزيارة
+          </p>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+            <InfoField icon={<Stethoscope size={11} />} label="الطبيب" value={visit.doctor?.name} />
+            <InfoField
+              icon={<FolderOpen size={11} />}
+              label="رقم الملف"
+              value={visit.file_id?.toString()}
+              extra={
+                !!visit.file_visits_count && visit.file_visits_count > 1 && (
+                  <button
+                    onClick={() => setIsFileVisitsOpen(true)}
+                    className="inline-flex items-center gap-0.5 rounded border border-border px-1 text-[10px] text-muted-foreground hover:bg-muted"
+                  >
+                    <History size={9} />
+                    {visit.file_visits_count}
+                  </button>
+                )
+              }
+            />
+            <InfoField icon={<Phone size={11} />} label="الهاتف" value={visit.patient?.phone} />
+            <InfoField icon={<CalendarDays size={11} />} label="التاريخ" value={visit.created_at?.slice(0, 10)} />
+            <InfoField icon={<User size={11} />} label="بواسطة" value={visit.created_by_user?.name} />
+            <InfoField
+              icon={<CalendarDays size={11} />}
+              label="العمر"
+              value={
+                [
+                  visit.patient?.age_year ? `${visit.patient.age_year}س` : null,
+                  visit.patient?.age_month ? `${visit.patient.age_month}ش` : null,
+                  visit.patient?.age_day ? `${visit.patient.age_day}ي` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || null
+              }
+            />
           </div>
-          <Divider/>
-          <InfoCell icon={<Phone size={11} />} label="الهاتف" value={visit.patient?.phone} />
-          <Divider/>
-
-          <InfoCell icon={<CalendarDays size={11} />} label="التاريخ" value={visit.created_at?.slice(0, 10)} />
-          <Divider/>
-          <InfoCell icon={<User size={11} />} label="بواسطة" value={visit.created_by_user?.name} />
-          <Divider/>  
-          <InfoCell icon={<CalendarDays size={11} />} label="العمر" value={[
-            visit.patient?.age_year ? `${visit.patient.age_year}س` : null,
-            visit.patient?.age_month ? `${visit.patient.age_month}ش` : null,
-            visit.patient?.age_day ? `${visit.patient.age_day}ي` : null,
-          ].filter(Boolean).join(' ') || null} />
-          
-       
         </div>
 
         {/* Company Details */}
         {visit.patient && <PatientCompanyDetails patient={visit.patient} />}
 
         {/* Financial Summary */}
-        <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border overflow-hidden">
-          <StatCell label="المجموع" value={total} className="text-foreground" />
-          <StatCell label="المدفوع" value={totalPaid} className="text-green-600" />
-          <StatCell
-            label="المتبقي"
-            value={totalBalance}
-            className={totalBalance > 0.009 ? "text-red-600" : "text-green-600"}
-          />
+        <div>
+          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            الملخص المالي
+          </p>
+          <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border">
+            <SummaryCell label="المجموع" value={total} tone="neutral" />
+            <SummaryCell label="المدفوع" value={totalPaid} tone="success" />
+            <SummaryCell label="المتبقي" value={totalBalance} tone={hasBalance ? "danger" : "success"} />
+          </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-col gap-1.5 mt-auto pt-1">
-          {activeTab === 'services' && totalBalance > 0.009 && currentClinicShiftId && (
+        <div className="mt-auto flex flex-col gap-1.5 pt-1">
+          {activeTab === 'services' && hasBalance && currentClinicShiftId && (
             <Button
               size="sm"
-              className="w-full bg-green-600 hover:bg-green-700 text-white h-8 text-xs"
+              variant="success"
+              className="w-full gap-1.5 text-xs"
               onClick={() => payAllMutation.mutate()}
               disabled={isPaying || !can('سداد خدمه')}
             >
-              {isPaying ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5 mr-1.5" />}
+              {isPaying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
               دفع الكل
             </Button>
           )}
 
-          {activeTab === 'lab' && totalBalance > 0.009 && currentClinicShiftId && (
+          {activeTab === 'lab' && hasBalance && currentClinicShiftId && (
             <Button
               size="sm"
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white h-8 text-xs"
+              className="w-full gap-1.5 bg-blue-600 text-xs text-white hover:bg-blue-700"
               onClick={() => payAllMutation.mutate()}
               disabled={isPaying || !can('سداد فحص')}
             >
-              {isPaying ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5 mr-1.5" />}
+              {isPaying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
               دفع الكل
             </Button>
           )}
@@ -332,13 +389,13 @@ const PatientDetailsColumnClinic = forwardRef<PatientDetailsColumnClinicRef, Pat
             <Button
               size="sm"
               variant="outline"
-              className="w-full h-8 text-xs"
+              className="w-full gap-1.5 text-xs"
               onClick={() => generatePdfMutation.mutate()}
               disabled={generatePdfMutation.isPending}
             >
               {generatePdfMutation.isPending
-                ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                : <Printer className="h-3.5 w-3.5 mr-1.5" />}
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                : <Printer className="h-3.5 w-3.5" />}
               عرض الفاتورة
             </Button>
           )}

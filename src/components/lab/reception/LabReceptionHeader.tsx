@@ -55,9 +55,31 @@ interface LabReceptionHeaderProps {
 /** Page identity block (icon + title) shown at the start of the toolbar. */
 const HeaderBrand: React.FC = () => (
   <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
-
-    <Box sx={{ display: { xs: "none", md: "block" } }}>
-  
+    <Box
+      sx={{
+        display: { xs: "none", md: "flex" },
+        alignItems: "center",
+        justifyContent: "center",
+        width: 32,
+        height: 32,
+        borderRadius: "8px",
+        bgcolor: "#eff6ff",
+        color: "#2563eb",
+      }}
+    >
+      <Microscope size={18} />
+    </Box>
+    <Box
+      component="span"
+      sx={{
+        display: { xs: "none", md: "block" },
+        fontWeight: 700,
+        fontSize: "0.95rem",
+        color: "#0f172a",
+        whiteSpace: "nowrap",
+      }}
+    >
+      استقبال المختبر
     </Box>
   </Box>
 );
@@ -266,11 +288,11 @@ const LabReceptionHeader: React.FC<LabReceptionHeaderProps> = (props) => {
     <Box
       component="header"
       sx={{
-        borderBottom: 1,
-        borderColor: "divider",
-        bgcolor: "background.paper",
-        px: 1,
-        py: 1,
+        borderBottom: "1px solid #e2e8f0",
+        bgcolor: "#ffffff",
+        boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        px: 2,
+        py: 1.25,
       }}
     >
       <Box
@@ -278,10 +300,10 @@ const LabReceptionHeader: React.FC<LabReceptionHeaderProps> = (props) => {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 1,
+          gap: 2,
         }}
       >
-        {/* <HeaderBrand /> */}
+        <HeaderBrand />
         <VisitSearchControls {...props} />
         <TestSelectionControls {...props} />
       </Box>

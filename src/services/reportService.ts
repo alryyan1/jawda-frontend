@@ -299,7 +299,7 @@ export interface DoctorCompanyEntitlementFilters {
   doctor_id: string; // Doctor ID is required for this report
   date_from: string;
   date_to: string;
-  sort_by?: 'company_name' | 'total_entitlement'; // Optional for client-side if needed, backend handles primary sort
+  sort_by?: 'company_name' | 'total_entitlement' | 'total_income' | 'patient_count'; // Optional for client-side if needed, backend handles primary sort
   sort_direction?: 'asc' | 'desc';
 }
 

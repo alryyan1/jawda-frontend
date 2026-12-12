@@ -112,6 +112,8 @@ const DoctorCompanyEntitlementReportPage: React.FC = () => {
   const dataItems = reportData?.data || [];
   const reportPeriod = reportData?.report_period;
   const grandTotal = reportData?.grand_total_entitlement || 0;
+  const grandTotalIncome = reportData?.grand_total_income || 0;
+  const grandTotalPatientCount = reportData?.grand_total_patient_count || 0;
 
   const getSortIcon = (columnKey: DoctorCompanyEntitlementFilters['sort_by']) => {
     if (filters.sort_by !== columnKey) return <ArrowUpDown className="h-3 w-3 opacity-30 inline" />;
@@ -188,6 +190,12 @@ const DoctorCompanyEntitlementReportPage: React.FC = () => {
                   <MUITableCell align="center" className="cursor-pointer" onClick={() => handleSort('company_name')}>
                     <div className="flex items-center justify-center gap-1">اسم الشركة {getSortIcon('company_name')}</div>
                   </MUITableCell>
+                  <MUITableCell align="center" className="font-semibold cursor-pointer" onClick={() => handleSort('patient_count')}>
+                    <div className="flex items-center justify-center gap-1">عدد المرضى {getSortIcon('patient_count')}</div>
+                  </MUITableCell>
+                  <MUITableCell align="center" className="font-semibold cursor-pointer" onClick={() => handleSort('total_income')}>
+                    <div className="flex items-center justify-center gap-1">إجمالي الدخل {getSortIcon('total_income')}</div>
+                  </MUITableCell>
                   <MUITableCell align="center" className="font-semibold cursor-pointer" onClick={() => handleSort('total_entitlement')}>
                     <div className="flex items-center justify-center gap-1">إجمالي الاستحقاق {getSortIcon('total_entitlement')}</div>
                   </MUITableCell>
@@ -195,11 +203,13 @@ const DoctorCompanyEntitlementReportPage: React.FC = () => {
               </MUITableHead>
               <MUITableBody>
                 {dataItems.length === 0 && (
-                  <MUITableRow><MUITableCell colSpan={2} align="center" className="h-24">لا توجد بيانات للطبيب المحدد</MUITableCell></MUITableRow>
+                  <MUITableRow><MUITableCell colSpan={4} align="center" className="h-24">لا توجد بيانات للطبيب المحدد</MUITableCell></MUITableRow>
                 )}
                 {dataItems.map((item: DoctorCompanyEntitlementItem) => (
                   <MUITableRow key={item.company_id}>
                     <MUITableCell align="center" className="font-medium">{item.company_name}</MUITableCell>
+                    <MUITableCell align="center">{item.patient_count}</MUITableCell>
+                    <MUITableCell align="center">{formatNumber(item.total_income)}</MUITableCell>
                     <MUITableCell align="center" className="font-semibold">{formatNumber(item.total_entitlement)}</MUITableCell>
                   </MUITableRow>
                 ))}
@@ -208,6 +218,8 @@ const DoctorCompanyEntitlementReportPage: React.FC = () => {
                 <MUITableFooter>
                   <MUITableRow>
                     <MUITableCell align="center">الإجمالي الكلي</MUITableCell>
+                    <MUITableCell align="center" className="text-lg">{grandTotalPatientCount}</MUITableCell>
+                    <MUITableCell align="center" className="text-lg">{formatNumber(grandTotalIncome)}</MUITableCell>
                     <MUITableCell align="center" className="text-lg">{formatNumber(grandTotal)}</MUITableCell>
                   </MUITableRow>
                 </MUITableFooter>

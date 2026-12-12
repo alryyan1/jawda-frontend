@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Typography, Paper, CircularProgress } from '@mui/material';
+import { Box, Typography, Card, CardHeader, CardContent, CircularProgress, Stack, Divider } from '@mui/material';
+import { AccountBalanceWallet as WalletIcon } from '@mui/icons-material';
 import { useQuery } from '@tanstack/react-query';
 import { formatNumber } from '@/lib/utils';
 import apiClient from '@/services/api';
@@ -37,6 +38,11 @@ interface IncomeSummaryData {
     bank: number;
     cash: number;
   };
+  lab_refunds: {
+    total: number;
+    bank: number;
+    cash: number;
+  };
   net_total: number;
 }
 
@@ -44,9 +50,8 @@ const UserMoneySummary: React.FC<UserMoneySummaryProps> = ({
   shiftId,
   totalDenominations,
   userId,
-  isDenominationCalculatorEnabled = true
+  isDenominationCalculatorEnabled = true,
 }) => {
-  // Fetch income summary data from API
   const { data: responseData, isLoading, error } = useQuery<{ data: IncomeSummaryData }, Error>({
     queryKey: ['userIncomeSummary', shiftId],
     queryFn: async () => {
@@ -57,138 +62,132 @@ const UserMoneySummary: React.FC<UserMoneySummaryProps> = ({
   });
 
   const incomeData = responseData?.data;
-  
-  // Show loading state
 
-  // Show loading state
   if (isLoading) {
     return (
-      <Paper elevation={2} sx={{ p: 2, textAlign: 'center' }}>
+      <Card variant="outlined" sx={{ borderRadius: 2, p: 2, textAlign: 'center' }}>
         <CircularProgress size={24} />
         <Typography variant="body2" sx={{ mt: 1 }}>جاري تحميل البيانات...</Typography>
-      </Paper>
+      </Card>
     );
   }
 
-  // Show error state
   if (error || !incomeData) {
     return (
-      <Paper elevation={2} sx={{ p: 2, textAlign: 'center' }}>
-        <Typography variant="body2" color="error">
-          فشل في تحميل البيانات المالية
-        </Typography>
-      </Paper>
+      <Card variant="outlined" sx={{ borderRadius: 2, p: 2, textAlign: 'center' }}>
+        <Typography variant="body2" color="error">فشل في تحميل البيانات المالية</Typography>
+      </Card>
     );
   }
 
-  // Calculate balances using the API response structure
   const cashBalance = incomeData.net_cash;
   const bankBalance = incomeData.net_bank;
-  
-  // Calculate difference (only for cash) - only meaningful when the denomination calculator is enabled
   const cashDifference = isDenominationCalculatorEnabled ? cashBalance - totalDenominations : 0;
-  const rows = [
-    {
-      label: 'المتحصل',
-      cash: incomeData.total_cash,
-      bank: incomeData.total_bank
-    },
-    {
-      label: 'المصروف',
-      cash: incomeData.total_cash_expenses,
-      bank: incomeData.total_bank_expenses
-    },
-    {
-      label: 'الصافي',
-      cash: cashBalance,
-      bank: bankBalance
-    },
-    ...(isDenominationCalculatorEnabled ? [
-      {
-        label: 'الفئات',
-        cash: totalDenominations,
-        bank: null
-      },
-      {
-        label: 'الفرق',
-        cash: cashDifference,
-        bank: null
-      }
-    ] : [])
+  const isBalanced = isDenominationCalculatorEnabled && cashDifference === 0;
+
+  const hasLabRefunds = (incomeData.lab_refunds?.total ?? 0) > 0;
+
+  const rows: { label: string; cash: number | null; bank: number | null; emphasize?: boolean; negative?: boolean }[] = [
+    { label: 'المتحصل', cash: incomeData.total_cash, bank: incomeData.total_bank },
+    { label: 'المصروف', cash: incomeData.total_cash_expenses, bank: incomeData.total_bank_expenses },
+    ...(hasLabRefunds
+      ? [
+          {
+            label: 'مرتجعات المختبر',
+            cash: -(incomeData.lab_refunds?.cash ?? 0),
+            bank: -(incomeData.lab_refunds?.bank ?? 0),
+            negative: true,
+          },
+        ]
+      : []),
+    { label: 'الصافي', cash: cashBalance, bank: bankBalance, emphasize: true },
+    ...(isDenominationCalculatorEnabled
+      ? [
+          { label: 'الفئات', cash: totalDenominations, bank: null },
+          { label: 'الفرق', cash: cashDifference, bank: null },
+        ]
+      : []),
   ];
 
   return (
-    <Paper elevation={2} sx={{ p: 2 }}>
-    
-      
-      {/* Table Header */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1, mb: 1 }}>
-        <Box></Box>
-        <Typography variant="subtitle1" fontWeight={600} textAlign="center" color="primary">
-          النقدي
-        </Typography>
-        <Typography variant="subtitle1" fontWeight={600} textAlign="center" color="primary">
-          البنك
-        </Typography>
-      </Box>
-
-      {/* Table Rows */}
-      {rows.map((row, index) => (
-        <Box 
-          key={row.label}
-          sx={{ 
-            display: 'grid', 
-            gridTemplateColumns: '1fr 1fr 1fr', 
-            gap: 1, 
-            py: 1,
-            borderBottom: index < rows.length - 1 ? '1px solid' : 'none',
-            borderColor: 'divider'
-          }}
-        >
-          {/* Label Column */}
-          <Typography 
-            variant="body1" 
-            fontWeight={index === 2 ? 600 : 400} // Make "الصافي" bold
-            sx={{ textAlign: 'right' }}
-          >
-            {row.label}
-          </Typography>
-          
-          {/* Cash Column */}
-          <Typography 
-            variant="body1" 
-            fontWeight={index === 2 ? 600 : 400} // Make balance bold
-            textAlign="center"
-            color={index === 4 && cashDifference !== 0 ? 'error.main' : 'text.primary'} // Highlight difference if not zero
-          >
-            {row.cash !== null ? formatNumber(row.cash, 0) : ''}
-          </Typography>
-          
-          {/* Bank Column */}
-          <Typography 
-            variant="body1" 
-            fontWeight={index === 2 ? 600 : 400} // Make balance bold
-            textAlign="center"
-          >
-            {row.bank !== null ? formatNumber(row.bank, 0) : ''}
-          </Typography>
+    <Card variant="outlined" sx={{ borderRadius: 2 }}>
+      <CardHeader
+        avatar={<WalletIcon color="primary" />}
+        title={<Typography variant="subtitle1" fontWeight={700}>ملخص الصندوق</Typography>}
+        sx={{ pb: 0 }}
+      />
+      <CardContent sx={{ pt: 1 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1, mb: 1 }}>
+          <Box />
+          <Typography variant="subtitle2" fontWeight={600} textAlign="center" color="primary">النقدي</Typography>
+          <Typography variant="subtitle2" fontWeight={600} textAlign="center" color="primary">البنك</Typography>
         </Box>
-      ))}
 
-      {/* Highlight line under the difference if it's zero */}
-      {isDenominationCalculatorEnabled && cashDifference === 0 && (
-        <Box 
-          sx={{ 
-            height: '2px', 
-            bgcolor: 'brown', 
-            width: '60%', 
-            mx: 'auto', 
-            mt: 1,
-            borderRadius: 1
-          }} 
-        />
-      )}
-    </Paper>
+        <Stack divider={<Divider />}>
+          {rows.map((row) => (
+            <Box
+              key={row.label}
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr 1fr',
+                gap: 1,
+                py: 1,
+                ...(row.emphasize && {
+                  bgcolor: 'action.hover',
+                  borderRadius: 1,
+                  px: 1,
+                }),
+              }}
+            >
+              <Typography variant="body2" fontWeight={row.emphasize ? 700 : 400} sx={{ textAlign: 'right' }}>
+                {row.label}
+              </Typography>
+
+              <Typography
+                variant="body2"
+                fontWeight={row.emphasize ? 700 : 400}
+                textAlign="center"
+                color={
+                  row.negative
+                    ? 'error.main'
+                    : row.label === 'الفرق' && row.cash !== 0
+                    ? 'error.main'
+                    : row.label === 'الفرق' && row.cash === 0
+                    ? 'success.main'
+                    : 'text.primary'
+                }
+              >
+                {row.cash !== null ? formatNumber(row.cash, 0) : ''}
+              </Typography>
+
+              <Typography
+                variant="body2"
+                fontWeight={row.emphasize ? 700 : 400}
+                textAlign="center"
+                color={row.negative ? 'error.main' : 'text.primary'}
+              >
+                {row.bank !== null ? formatNumber(row.bank, 0) : ''}
+              </Typography>
+            </Box>
+          ))}
+        </Stack>
+
+        {isBalanced && (
+          <Box
+            sx={{
+              mt: 1.5,
+              py: 0.75,
+              textAlign: 'center',
+              borderRadius: 1,
+              bgcolor: 'success.light',
+              color: 'success.contrastText',
+            }}
+          >
+            <Typography variant="caption" fontWeight={700}>✓ الصندوق متطابق</Typography>
+          </Box>
+        )}
+      </CardContent>
+    </Card>
   );
 };
 

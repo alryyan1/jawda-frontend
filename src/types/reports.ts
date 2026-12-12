@@ -198,6 +198,8 @@ export interface DoctorCompanyEntitlementItem {
   company_id: number;
   company_name: string;
   total_entitlement: number;
+  total_income: number;
+  patient_count: number;
 }
 
 export interface DoctorCompanyEntitlementReportResponse {
@@ -208,6 +210,8 @@ export interface DoctorCompanyEntitlementReportResponse {
     to: string;
   };
   grand_total_entitlement: number;
+  grand_total_income: number;
+  grand_total_patient_count: number;
 }
 
 // src/types/reports.ts

@@ -27,12 +27,20 @@ import {
   CheckCircle2,
   Banknote,
   PrinterIcon,
+  Printer,
   MessageSquare,
   XCircle,
+  Undo2,
+  Clock,
 } from "lucide-react";
 
 // Services & Types
-import { unpayLabRequest, recordDirectLabRequestPayment, updateAllLabRequestsBankak } from "@/services/labRequestService";
+import {
+  unpayLabRequest,
+  recordDirectLabRequestPayment,
+  updateAllLabRequestsBankak,
+  requestLabRequestRefund,
+} from "@/services/labRequestService";
 import { updatePatient } from "@/services/patientService";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAuthorization } from "@/hooks/useAuthorization";
@@ -40,6 +48,7 @@ import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import apiClient from "@/services/api";
 import type { DoctorVisit } from "@/types/visits";
 import DiscountCommentDialog from "./DiscountCommentDialog";
+import RequestRefundDialog from "./RequestRefundDialog";
 
 type LabRequestItem = NonNullable<DoctorVisit["lab_requests"]>[number];
 
@@ -48,6 +57,7 @@ interface LabRequestsColumnProps {
   visit?: DoctorVisit;
   isLoading?: boolean;
   onPrintReceipt: () => void;
+  onPrintInvoice?: () => void;
 }
 
 /* ------------------------------- Helpers --------------------------------- */
@@ -94,11 +104,14 @@ const NoRequestsState: React.FC = () => (
 
 /* -------------------------------- Column ---------------------------------- */
 
-const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, visit, isLoading, onPrintReceipt }) => {
+const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, visit, isLoading, onPrintReceipt, onPrintInvoice }) => {
   const queryClient = useQueryClient();
   const { currentClinicShift, user } = useAuth();
   const { can } = useAuthorization();
   const { paymentMethods, defaultPaymentMethodId } = usePaymentMethods();
+  const bankPaymentMethodId = paymentMethods.find((method) => method.code === "bank")?.id;
+  console.log(paymentMethods, "paymentMethods");
+  console.log(bankPaymentMethodId, "bankPaymentMethodId");
 
   // Discount/payment/delete actions are only allowed while the visit's shift
   // is both the latest shift and still open (also enforced server-side —
@@ -113,6 +126,8 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
   const [isSavingPatientDiscountComment, setIsSavingPatientDiscountComment] = useState(false);
   const [rowActionsDialogOpen, setRowActionsDialogOpen] = useState(false);
   const [selectedRequestForRowDialog, setSelectedRequestForRowDialog] = useState<LabRequestItem | null>(null);
+  const [refundDialogOpen, setRefundDialogOpen] = useState(false);
+  const [selectedRequestForRefund, setSelectedRequestForRefund] = useState<LabRequestItem | null>(null);
 
   const invalidateVisitQueries = useCallback(
     (options?: { includeDashboard?: boolean }) => {
@@ -197,6 +212,16 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
     onError: mutationErrorToast("فشل الطلب"),
   });
 
+  const requestRefundMutation = useMutation({
+    mutationFn: ({ requestId, reason }: { requestId: number; reason: string }) =>
+      requestLabRequestRefund(requestId, { reason: reason || undefined }),
+    onSuccess: () => {
+      toast.success("تم إرسال طلب الاسترجاع بنجاح، بانتظار الاعتماد");
+      invalidateVisitQueries();
+    },
+    onError: mutationErrorToast("فشل إرسال طلب الاسترجاع"),
+  });
+
   /* ------------------------------ Handlers -------------------------------- */
 
   const handleDiscountChange = (requestId: number, discount: string) => {
@@ -215,6 +240,17 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
 
   const handleDeleteRequest = (requestId: number) => {
     deleteRequestMutation.mutate(requestId);
+  };
+
+  const handleOpenRefundDialog = (request: LabRequestItem) => {
+    setSelectedRequestForRefund(request);
+    setRefundDialogOpen(true);
+  };
+
+  const handleSubmitRefundRequest = (reason: string) => {
+    if (!selectedRequestForRefund) return;
+    requestRefundMutation.mutate({ requestId: selectedRequestForRefund.id, reason });
+    setRefundDialogOpen(false);
   };
 
   const handleUnpayLabRequest = (requestId: number) => {
@@ -368,6 +404,10 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
           >
             <span className="hidden sm:inline">طباعة الباركود</span>
           </Button>
+          <Button onClick={onPrintInvoice} variant="outline" size="sm" disabled={labRequests.length === 0}>
+            <Printer className="mr-2 h-4 w-4" />
+            <span className="hidden sm:inline">طباعة فاتورة المختبر</span>
+          </Button>
         </div>
 
         <Select
@@ -415,13 +455,13 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
                 {labRequests.map((request) => {
                   const discountedAmount = calculateDiscountedAmount(request.price, request.discount_per);
                   const remainingAmount = discountedAmount - request.amount_paid;
+                  const isRefunded = Boolean(request.refunded_at);
+                  const hasPendingRefund = Boolean(request.pending_refund_request);
 
                   return (
                     <TableRow
                       key={request.id}
-                      className={`cursor-pointer xl:cursor-default ${
-                        request.is_bankak ? "bg-green-50 dark:bg-green-900/20" : ""
-                      } ${request.amount_paid > 0 ? "bg-emerald-50 dark:bg-emerald-900/20" : ""}`}
+                      
                       onClick={() => {
                         // Small screens use a dedicated actions dialog instead of inline buttons
                         if (window.innerWidth < 1280) {
@@ -532,95 +572,132 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
                       {/* Inline actions — desktop (≥ xl) only */}
                       <TableCell className="hidden xl:table-cell">
                         <div className="flex items-center gap-1">
-                          {request.is_paid && <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-green-600" />}
-
-                          {!request.is_paid ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 border-2 border-green-200 p-0 text-green-600 hover:bg-green-50 hover:text-green-800"
-                              onClick={() => defaultPaymentMethodId && handleDirectPayItem(request.id, defaultPaymentMethodId)}
-                              disabled={
-                                directPayItemMutation.isPending || !can("سداد فحص") || !defaultPaymentMethodId || isShiftLocked
-                              }
-                              title="دفع نقدي"
+                          {isRefunded ? (
+                            <Badge variant="outline" className="h-7 gap-1 border-amber-300 text-amber-700" title="تم استرجاع المبلغ">
+                              <Undo2 className="h-3 w-3" /> مسترجع
+                            </Badge>
+                          ) : hasPendingRefund ? (
+                            <Badge
+                              variant="outline"
+                              className="h-7 gap-1 border-blue-300 text-blue-700"
+                              title={request.pending_refund_request?.reason || "بانتظار الاعتماد"}
                             >
-                              {directPayItemMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "دفع"}
-                            </Button>
+                              <Clock className="h-3 w-3" /> قيد المراجعة
+                            </Badge>
                           ) : (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800"
-                              onClick={() => handleUnpayLabRequest(request.id)}
-                              disabled={
-                                unpayLabRequestMutation.isPending ||
-                                visit?.patient?.result_print_date != null ||
-                                !can("الغاء سداد فحص") ||
-                                visit?.result_auth == true ||
-                                isShiftLocked
-                              }
-                              title="إلغاء السداد"
-                            >
-                              {unpayLabRequestMutation.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <XCircle className="h-4 w-4" />
-                              )}
-                            </Button>
-                          )}
+                            <>
+                              {request.is_paid && <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-green-600" />}
 
-                          {request.amount_paid > 0 && (
-                            <div className="flex items-center gap-1" title="طريقة الدفع">
-                              {toggleBankakMutation.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-                              ) : (
-                                <Select
-                                  value={request.payment_method_id ? request.payment_method_id.toString() : undefined}
-                                  onValueChange={(value) => handleToggleBankak(request.id, Number(value))}
+                              {!request.is_paid ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 border-2 border-green-200 p-0 text-green-600 hover:bg-green-50 hover:text-green-800"
+                                  onClick={() => defaultPaymentMethodId && handleDirectPayItem(request.id, defaultPaymentMethodId)}
                                   disabled={
-                                    toggleBankakMutation.isPending ||
-                                    !request.is_paid ||
-                                    user?.id != request.user_deposited ||
+                                    directPayItemMutation.isPending || !can("سداد فحص") || !defaultPaymentMethodId || isShiftLocked
+                                  }
+                                  title="دفع نقدي"
+                                >
+                                  {directPayItemMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "دفع"}
+                                </Button>
+                              ) : request.amount_paid <= 0 ? (
+                                // Edge case: is_paid but nothing actually deposited — a plain
+                                // cancel is safe since there's no money to refund.
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0 text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800"
+                                  onClick={() => handleUnpayLabRequest(request.id)}
+                                  disabled={
+                                    unpayLabRequestMutation.isPending ||
+                                    visit?.patient?.result_print_date != null ||
+                                    !can("الغاء سداد فحص") ||
+                                    visit?.result_auth == true ||
                                     isShiftLocked
                                   }
+                                  title="إلغاء السداد"
                                 >
-                                  <SelectTrigger className="h-7 w-20 text-xs">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {paymentMethods.map((method) => (
-                                      <SelectItem key={method.id} value={method.id.toString()}>
-                                        {method.name}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              )}
-                            </div>
-                          )}
+                                  {unpayLabRequestMutation.isPending ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <XCircle className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              ) : null}
 
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-800"
-                            onClick={() => handleDeleteRequest(request.id)}
-                            disabled={
-                              deleteRequestMutation.isPending ||
-                              visit?.patient?.result_print_date != null ||
-                              !can("حذف فحص مضاف") ||
-                              visit?.result_auth == true ||
-                              (user?.id != request.user_deposited && request.user_deposited != null) ||
-                              isShiftLocked
-                            }
-                            title="حذف"
-                          >
-                            {deleteRequestMutation.isPending ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-4 w-4" />
-                            )}
-                          </Button>
+                              {request.amount_paid > 0 && (
+                                <div className="flex items-center gap-1" title="طريقة الدفع">
+                                  {toggleBankakMutation.isPending ? (
+                                    <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                                  ) : (
+                                    <Select
+                                      value={(request.payment_method_id ?? bankPaymentMethodId)?.toString()}
+                                      onValueChange={(value) => handleToggleBankak(request.id, Number(value))}
+                                      disabled={
+                                        toggleBankakMutation.isPending ||
+                                        !request.is_paid ||
+                                        user?.id != request.user_deposited ||
+                                        isShiftLocked
+                                      }
+                                    >
+                                      <SelectTrigger className="h-7 w-20 text-xs">
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {paymentMethods.map((method) => (
+                                          <SelectItem key={method.id} value={method.id.toString()}>
+                                            {method.name}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  )}
+                                </div>
+                              )}
+
+                              {request.amount_paid > 0 ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0 text-orange-600 hover:bg-orange-50 hover:text-orange-800"
+                                  onClick={() => handleOpenRefundDialog(request)}
+                                  disabled={
+                                    requestRefundMutation.isPending ||
+                                    visit?.patient?.result_print_date != null ||
+                                    !can("طلب استرجاع فحص") ||
+                                    visit?.result_auth == true ||
+                                    (user?.id != request.user_deposited && request.user_deposited != null) ||
+                                    isShiftLocked
+                                  }
+                                  title="طلب استرجاع"
+                                >
+                                  <Undo2 className="h-4 w-4" />
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-800"
+                                  onClick={() => handleDeleteRequest(request.id)}
+                                  disabled={
+                                    deleteRequestMutation.isPending ||
+                                    visit?.patient?.result_print_date != null ||
+                                    !can("حذف فحص مضاف") ||
+                                    visit?.result_auth == true ||
+                                    isShiftLocked
+                                  }
+                                  title="حذف"
+                                >
+                                  {deleteRequestMutation.isPending ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              )}
+                            </>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -654,7 +731,15 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">الحالة</span>
-                {selectedRequestForRowDialog.is_paid ? (
+                {selectedRequestForRowDialog.refunded_at ? (
+                  <Badge variant="outline" className="w-fit border-amber-300 text-xs text-amber-700">
+                    <Undo2 className="mr-1 h-3 w-3" /> مسترجع
+                  </Badge>
+                ) : selectedRequestForRowDialog.pending_refund_request ? (
+                  <Badge variant="outline" className="w-fit border-blue-300 text-xs text-blue-700">
+                    <Clock className="mr-1 h-3 w-3" /> قيد مراجعة الاسترجاع
+                  </Badge>
+                ) : selectedRequestForRowDialog.is_paid ? (
                   <Badge variant="default" className="w-fit text-xs">
                     <CheckCircle2 className="mr-1 h-3 w-3" /> مدفوع
                   </Badge>
@@ -669,76 +754,100 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
                 )}
               </div>
 
-              <div className="flex items-center justify-between">
-                <span className="text-sm">طريقة الدفع</span>
-                <Select
-                  value={selectedRequestForRowDialog.payment_method_id ? selectedRequestForRowDialog.payment_method_id.toString() : undefined}
-                  onValueChange={(value) => handleToggleBankak(selectedRequestForRowDialog.id, Number(value))}
-                  disabled={toggleBankakMutation.isPending || isShiftLocked}
-                >
-                  <SelectTrigger className="h-8 w-28 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {paymentMethods.map((method) => (
-                      <SelectItem key={method.id} value={method.id.toString()}>
-                        {method.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {!selectedRequestForRowDialog.refunded_at && !selectedRequestForRowDialog.pending_refund_request && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">طريقة الدفع</span>
+                    <Select
+                      value={(selectedRequestForRowDialog.payment_method_id ?? bankPaymentMethodId)?.toString()}
+                      onValueChange={(value) => handleToggleBankak(selectedRequestForRowDialog.id, Number(value))}
+                      disabled={toggleBankakMutation.isPending || isShiftLocked}
+                    >
+                      <SelectTrigger className="h-8 w-28 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {paymentMethods.map((method) => (
+                          <SelectItem key={method.id} value={method.id.toString()}>
+                            {method.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-              {!selectedRequestForRowDialog.is_paid && (
-                <Button
-                  onClick={() => {
-                    if (defaultPaymentMethodId) {
-                      handleDirectPayItem(selectedRequestForRowDialog.id, defaultPaymentMethodId);
-                    }
-                    setRowActionsDialogOpen(false);
-                  }}
-                  disabled={directPayItemMutation.isPending || !defaultPaymentMethodId || isShiftLocked}
-                  className="w-full"
-                >
-                  {directPayItemMutation.isPending ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Banknote className="mr-2 h-4 w-4" />
+                  {!selectedRequestForRowDialog.is_paid && (
+                    <Button
+                      onClick={() => {
+                        if (defaultPaymentMethodId) {
+                          handleDirectPayItem(selectedRequestForRowDialog.id, defaultPaymentMethodId);
+                        }
+                        setRowActionsDialogOpen(false);
+                      }}
+                      disabled={directPayItemMutation.isPending || !defaultPaymentMethodId || isShiftLocked}
+                      className="w-full"
+                    >
+                      {directPayItemMutation.isPending ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Banknote className="mr-2 h-4 w-4" />
+                      )}
+                      دفع نقدي
+                    </Button>
                   )}
-                  دفع نقدي
-                </Button>
-              )}
 
-              {selectedRequestForRowDialog.is_paid && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    handleUnpayLabRequest(selectedRequestForRowDialog.id);
-                    setRowActionsDialogOpen(false);
-                  }}
-                  disabled={unpayLabRequestMutation.isPending || visit?.patient?.result_print_date != null || isShiftLocked}
-                  className="w-full text-yellow-700"
-                >
-                  <AlertCircle className="mr-2 h-4 w-4" /> إلغاء الدفع
-                </Button>
-              )}
+                  {selectedRequestForRowDialog.is_paid && selectedRequestForRowDialog.amount_paid <= 0 && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        handleUnpayLabRequest(selectedRequestForRowDialog.id);
+                        setRowActionsDialogOpen(false);
+                      }}
+                      disabled={unpayLabRequestMutation.isPending || visit?.patient?.result_print_date != null || isShiftLocked}
+                      className="w-full text-yellow-700"
+                    >
+                      <AlertCircle className="mr-2 h-4 w-4" /> إلغاء الدفع
+                    </Button>
+                  )}
 
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  handleDeleteRequest(selectedRequestForRowDialog.id);
-                  setRowActionsDialogOpen(false);
-                }}
-                disabled={
-                  deleteRequestMutation.isPending ||
-                  visit?.patient?.result_print_date != null ||
-                  !can("حذف فحص مضاف") ||
-                  isShiftLocked
-                }
-                className="w-full"
-              >
-                <Trash2 className="mr-2 h-4 w-4" /> حذف
-              </Button>
+                  {selectedRequestForRowDialog.amount_paid > 0 ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        handleOpenRefundDialog(selectedRequestForRowDialog);
+                        setRowActionsDialogOpen(false);
+                      }}
+                      disabled={
+                        requestRefundMutation.isPending ||
+                        visit?.patient?.result_print_date != null ||
+                        !can("طلب استرجاع فحص") ||
+                        (user?.id != selectedRequestForRowDialog.user_deposited && selectedRequestForRowDialog.user_deposited != null) ||
+                        isShiftLocked
+                      }
+                      className="w-full text-orange-700"
+                    >
+                      <Undo2 className="mr-2 h-4 w-4" /> طلب استرجاع
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="destructive"
+                      onClick={() => {
+                        handleDeleteRequest(selectedRequestForRowDialog.id);
+                        setRowActionsDialogOpen(false);
+                      }}
+                      disabled={
+                        deleteRequestMutation.isPending ||
+                        visit?.patient?.result_print_date != null ||
+                        !can("حذف فحص مضاف") ||
+                        isShiftLocked
+                      }
+                      className="w-full"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" /> حذف
+                    </Button>
+                  )}
+                </>
+              )}
             </div>
             <ActionsDialogFooter>
               <Button variant="outline" onClick={() => setRowActionsDialogOpen(false)}>
@@ -748,6 +857,16 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
           </ActionsDialogContent>
         </ActionsDialog>
       )}
+
+      {/* Refund request dialog */}
+      <RequestRefundDialog
+        isOpen={refundDialogOpen}
+        onOpenChange={setRefundDialogOpen}
+        amountPaid={selectedRequestForRefund?.amount_paid ?? 0}
+        testName={selectedRequestForRefund?.main_test?.main_test_name}
+        onSubmit={handleSubmitRefundRequest}
+        isSaving={requestRefundMutation.isPending}
+      />
     </div>
   );
 };

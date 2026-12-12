@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { UserPlus, LayoutGrid, Eye, Printer, FileText, Globe, ListChecks, Banknote } from "lucide-react";
+import { UserPlus, LayoutGrid, Eye, FileText, Globe, ListChecks, Banknote } from "lucide-react";
 import { Calculate } from "@mui/icons-material";
 import { Badge } from "@mui/material";
 
@@ -19,9 +19,6 @@ interface LabReceptionActionPageProps {
   onToggleView: () => void;
   onOpenDoctorFinder: () => void;
   onOpenPriceList: () => void;
-  activeVisitId?: number | null;
-  hasLabRequests?: boolean;
-  onPrintInvoice?: () => void;
   activeLabRequestId?: number | null;
   activeMainTestId?: number | null;
 }
@@ -37,7 +34,13 @@ interface ActionButtonProps {
 const ActionButton: React.FC<ActionButtonProps> = ({ label, onClick, children, variant = "ghost" }) => (
   <Tooltip>
     <TooltipTrigger asChild>
-      <Button variant={variant} size="icon" className="h-11 w-11" onClick={onClick} aria-label={label}>
+      <Button
+        variant={variant}
+        size="icon"
+        className="h-10 w-10 rounded-lg transition-colors"
+        onClick={onClick}
+        aria-label={label}
+      >
         {children}
       </Button>
     </TooltipTrigger>
@@ -52,9 +55,6 @@ const LabReceptionActionPage: React.FC<LabReceptionActionPageProps> = ({
   onToggleView,
   onOpenDoctorFinder,
   onOpenPriceList,
-  activeVisitId,
-  hasLabRequests,
-  onPrintInvoice,
 }) => {
   const { currentClinicShift } = useAuth();
 
@@ -74,7 +74,7 @@ const LabReceptionActionPage: React.FC<LabReceptionActionPageProps> = ({
     <TooltipProvider delayDuration={200}>
       <aside
         aria-label="إجراءات الاستقبال"
-        className="flex h-full w-[60px] shrink-0 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-card p-2 shadow-sm"
+        className="flex h-full w-[60px] shrink-0 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden rounded-xl border border-[#e2e8f0] bg-white p-2 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
       >
         <ActionButton
           label={isFormVisible ? "عرض المرضى" : "تسجيل مريض جديد"}
@@ -90,12 +90,6 @@ const LabReceptionActionPage: React.FC<LabReceptionActionPageProps> = ({
           </ActionButton>
         )}
 
-        {activeVisitId && hasLabRequests && (
-          <ActionButton label="طباعة فاتورة المختبر" onClick={() => onPrintInvoice?.()}>
-            <Printer className="h-5 w-5" />
-          </ActionButton>
-        )}
-
         {currentClinicShift && (
           <ActionButton label="تقرير وردية المختبر" onClick={openLabShiftReport}>
             <FileText className="h-5 w-5" />
@@ -106,16 +100,16 @@ const LabReceptionActionPage: React.FC<LabReceptionActionPageProps> = ({
           <ListChecks className="h-5 w-5" />
         </ActionButton>
 
-        <ActionButton label="فلترة حسب الطبيب" onClick={onOpenDoctorFinder}>
+        {/* <ActionButton label="فلترة حسب الطبيب" onClick={onOpenDoctorFinder}>
           <Eye className="h-5 w-5" />
-        </ActionButton>
+        </ActionButton> */}
 
-        <ActionButton
+        {/* <ActionButton
           label="الفئات"
           onClick={() => window.open(`./cash-reconciliation`, "_blank", "noopener,noreferrer")}
         >
           <Banknote className="h-5 w-5" />
-        </ActionButton>
+        </ActionButton> */}
 
         <Separator className="my-1" />
 

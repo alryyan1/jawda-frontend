@@ -87,11 +87,36 @@ export interface LabRequest {
   authorized_at?: string | null; // Timestamp of LabRequest authorization
   payment_shift_id?: number | null; // Shift when payment for this request was made
 
+  refunded_at?: string | null; // Set once a refund request for this lab request has been applied
+  pending_refund_request?: LabRequestRefund | null; // A requested-but-not-yet-applied refund, if any
+
   created_at: string;
   updated_at: string;
 
   results?: RequestedResult[]; // Array of results associated with this LabRequest
   requested_organisms?: RequestedOrganism[]; // For culture tests
+}
+
+// --- LabRequestRefund (request/apply refund workflow for a paid LabRequest) ---
+export interface LabRequestRefund {
+  id: number;
+  lab_request_id: number;
+  main_test_name?: string | null;
+  doctor_visit_id?: number | null;
+  visit_shift_id?: number | null;
+  patient_name?: string | null;
+  amount: number;
+  reason?: string | null;
+  requested_by: number;
+  requested_by_user?: UserStripped | null;
+  payment_method_id?: number | null;
+  payment_method?: PaymentMethod | null;
+  applied_by?: number | null;
+  applied_by_user?: UserStripped | null;
+  applied_at?: string | null; // null = still pending
+  shift_id?: number | null;
+  created_at: string;
+  updated_at: string;
 }
 
 // --- RequestedOrganism (for culture results) ---

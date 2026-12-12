@@ -1,5 +1,6 @@
 // src/pages/LabReceptionPage.tsx
 import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { toast } from "sonner";
@@ -511,6 +512,25 @@ const LabReceptionPage: React.FC = () => {
     },
   });
 
+  // Deep-link support: selects the visit from ?visitId=... (e.g. links from the
+  // refund-requests page), then strips the param so it doesn't re-trigger on refetch.
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const visitIdParam = searchParams.get("visitId");
+    if (!visitIdParam) return;
+
+    const id = parseInt(visitIdParam, 10);
+    if (!isNaN(id) && id > 0) {
+      fetchVisitDetailsMutation.mutate(id);
+      setIsFormVisible(false);
+    }
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("visitId");
+    setSearchParams(nextParams, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /* ------------------------------ Handlers --------------------------------- */
   const handlePatientActivated = useCallback(
     (patientWithVisit: Patient & { doctorVisit?: DoctorVisit }) => {
@@ -675,7 +695,7 @@ const LabReceptionPage: React.FC = () => {
   /* -------------------------------- Render --------------------------------- */
   return (
     <ThemeProvider theme={materialTheme}>
-      <div className="flex h-full flex-col bg-muted/20">
+      <div className="flex h-full flex-col bg-[#f1f5f9]">
         <LabReceptionHeader
           availableTests={availableTests}
           selectedTests={selectedTests}
@@ -707,9 +727,6 @@ const LabReceptionPage: React.FC = () => {
             onToggleView={handleToggleForm}
             onOpenDoctorFinder={handleOpenDoctorFinder}
             onOpenPriceList={() => setIsPriceListOpen(true)}
-            activeVisitId={activeVisitId}
-            hasLabRequests={(activeVisit?.lab_requests?.length ?? 0) > 0}
-            onPrintInvoice={handlePrintInvoice}
           />
 
           {/* Registration form (slides in/out) */}
@@ -742,11 +759,11 @@ const LabReceptionPage: React.FC = () => {
               />
               <div
                 ref={patientHistoryRef}
-                className="animate-in fade-in-0 zoom-in-95 absolute left-4 top-4 z-50 max-h-[600px] w-1/2 overflow-hidden rounded-xl border border-border bg-card shadow-2xl duration-200"
+                className="animate-in fade-in-0 zoom-in-95 absolute left-4 top-4 z-50 max-h-[600px] w-1/2 overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-xl duration-200"
                 role="dialog"
                 aria-label="سجل المرضى المطابق"
               >
-                <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-1.5">
+                <div className="flex items-center justify-between border-b border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5">
                   <span className="text-sm font-semibold text-foreground">سجل المرضى المطابق</span>
                   <Button
                     variant="ghost"
@@ -772,7 +789,7 @@ const LabReceptionPage: React.FC = () => {
           <div className="grid min-h-0 flex-1 grid-cols-4 gap-2">
             {/* Patient queue */}
             <section aria-label="قائمة المرضى" className={activeVisitId ? "col-span-1 min-h-0" : "col-span-2 min-h-0"}>
-              <Card className="h-full gap-0 overflow-hidden rounded-xl border-border bg-card p-0 shadow-sm transition-shadow duration-300 hover:shadow-md">
+              <Card className="h-full gap-0 overflow-hidden rounded-xl border-[#e2e8f0] bg-white p-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                 <LabPatientQueue
                   ref={labPatientQueueRef}
                   appearanceSettings={getAppearanceSettings()}
@@ -789,12 +806,13 @@ const LabReceptionPage: React.FC = () => {
 
             {/* Lab requests */}
             <section aria-label="طلبات المختبر" className="col-span-2 min-h-0">
-              <Card className="h-full gap-0 overflow-hidden rounded-xl border-border bg-card p-0 shadow-sm transition-shadow duration-300 hover:shadow-md">
+              <Card className="h-full gap-0 overflow-hidden rounded-xl border-[#e2e8f0] bg-white p-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                 <LabRequestsColumn
                   activeVisitId={activeVisitId}
                   visit={activeVisit}
                   isLoading={isVisitLoading}
                   onPrintReceipt={handlePrintReceipt}
+                  onPrintInvoice={handlePrintInvoice}
                 />
               </Card>
             </section>
@@ -802,7 +820,7 @@ const LabReceptionPage: React.FC = () => {
             {/* Patient details (only with an active visit) */}
             {activeVisitId && (
               <section aria-label="بيانات المريض" className="col-span-1 min-h-0">
-                <Card className="h-full rounded-xl border-border bg-card p-0 shadow-sm">
+                <Card className="h-full rounded-xl border-[#e2e8f0] bg-white p-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                   <CardContent className="h-full max-h-[calc(100vh-100px)] overflow-auto p-0">
                     <PatientDetailsColumnV1
                       ref={patientDetailsRef}

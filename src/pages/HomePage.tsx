@@ -1,7 +1,7 @@
 // src/pages/HomePage.tsx
 import React, { useState, useMemo, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Card,
   CardContent,
@@ -42,12 +42,6 @@ import {
 import type { Shift } from "@/types/shifts";
 import type { DashboardSummary } from "@/types/dashboard";
 import type { UserStripped } from "@/types/auth";
-import {
-  getCurrentOpenShift,
-  openNewShift,
-  closeShift,
-  getCurrentShift,
-} from "@/services/shiftService";
 import { getDashboardSummary, getFinancialSummary, getYearlyPatientFrequency, type YearlyPatientFrequencyResponse } from "@/services/dashboardService";
 import type { FinancialSummary } from "@/types/dashboard";
 import { format, parseISO } from "date-fns";
@@ -57,9 +51,8 @@ import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
-// import { AxiosError } from "axios";
-import { realtimeUrlFromConstants } from "@/pages/constants";
 import { useAuthorization } from "@/hooks/useAuthorization";
+import { useShiftManagement } from "@/hooks/useShiftManagement";
 
 // --- Utility function to format numbers with thousands separator ---
 const formatNumber = (num: number | string | undefined | null): string => {
@@ -465,29 +458,19 @@ const HomePage: React.FC = () => {
   const [fromDate, setFromDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const [toDate, setToDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
 
-  const openShiftQueryKey = ["currentOpenShift"] as const;
   const {
-    data: currentOpenShift,
-    isLoading: isLoadingShiftInitial, // Renamed for clarity for initial load
-    isFetching: isFetchingShift,
-    refetch: refetchOpenShift,
-    error: openShiftError,
-  } = useQuery<Shift | null, Error>({
-    queryKey: openShiftQueryKey,
-    queryFn: getCurrentOpenShift,
-    // Removed refetchInterval - fetch only once
-    refetchOnWindowFocus: true,
-  });
-    const {
-    data: currentShift,
-    isLoading: isLoadingShift,
-    refetch: refetchShift,
-  } = useQuery<Shift | null, Error>({
-    queryKey: ["currentShift"],
-    queryFn: getCurrentShift,
-    refetchInterval: 1 * 60 * 1000, // Reduced to 1 minute for more responsive shift status
-    refetchOnWindowFocus: true,
-  });
+    currentOpenShift,
+    isLoadingOpenShift: isLoadingShiftInitial,
+    isFetchingOpenShift: isFetchingShift,
+    refetchOpenShift,
+    openShiftError,
+    currentShift,
+    isLoadingShift,
+    refetchShift,
+    openShiftMutation,
+    closeShiftMutation,
+  } = useShiftManagement();
+
   const summaryDate = useMemo(
     () =>
       !currentOpenShift && !isLoadingShiftInitial
@@ -544,123 +527,6 @@ const HomePage: React.FC = () => {
     queryKey: ['yearlyPatientFrequency', currentYear],
     queryFn: () => getYearlyPatientFrequency(currentYear),
     enabled: !!user,
-  });
-
-  const openShiftMutation = useMutation({
-    mutationFn: () => openNewShift({ pharmacy_entry: false }),
-    onSuccess: () => {
-      refetchOpenShift();
-      refetchShift();
-      refetchSummary();
-      toast.success('تم فتح الوردية بنجاح');
-      // Emit realtime event: open-general-shift
-      try {
-        const realtimeUrl = import.meta.env.VITE_REALTIME_URL || realtimeUrlFromConstants;
-        fetch(`${realtimeUrl}/emit/open-general-shift`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-internal-token': import.meta.env.VITE_SERVER_AUTH_TOKEN || 'changeme'
-          },
-          body: JSON.stringify({
-            user_id: user?.id,
-            user_name: user?.name,
-            opened_at: new Date().toISOString()
-          })
-        }).catch(() => {
-          // Silent fail; the shift was opened successfully
-        });
-      } catch {
-        // Ignore realtime emit errors
-      }
-    },
-    onError: () => {
-      // toast.error('فشل فتح الوردية');
-    },
-  });
-
-  const closeShiftMutation = useMutation({
-    mutationFn: (shiftId: number) => closeShift(shiftId), // Only pass shiftId
-    onSuccess: async (_, shiftId: number) => {
-      refetchOpenShift();
-      refetchShift();
-      refetchSummary();
-      toast.success('تم إغلاق الوردية بنجاح');
-
-      // --- Upload base shift reports ---
-      toast.promise(
-        async () => {
-          const { uploadShiftReportsToFirebase } = await import('@/services/shiftFirestoreService');
-          const result = await uploadShiftReportsToFirebase(shiftId, user?.id || 0);
-          if (!result.success) throw new Error(result.error);
-          return result;
-        },
-        {
-          loading: 'جاري رفع تقارير الوردية...',
-          success: 'تم رفع التقارير بنجاح',
-          error: (err) => `فشل رفع التقارير: ${err.message}`,
-        }
-      );
-
-      // --- Upload 7 clinic PDFs with per-file progress toasts ---
-      (async () => {
-        const { uploadShiftClinicReportsToFirebase, sendShiftCloseReportsWhatsApp } = await import('@/services/shiftFirestoreService');
-        const clinicToastId = toast.loading('جاري تجهيز التقارير الإدارية...');
-        const result = await uploadShiftClinicReportsToFirebase(
-          shiftId,
-          (step, label, index, total) => {
-            const counter = `(${index + 1}/${total})`;
-            if (step === 'fetch') {
-              toast.loading(`جاري تحميل: ${label} ${counter}`, { id: clinicToastId });
-            } else if (step === 'upload') {
-              toast.loading(`جاري رفع: ${label} ${counter}`, { id: clinicToastId });
-            } else {
-              toast.success(`تم رفع: ${label} ${counter}`, { id: clinicToastId, duration: 2000 });
-            }
-          }
-        );
-        const uploadedCount = Object.keys(result.urls ?? {}).length;
-        if (result.success) {
-          toast.success(`تم رفع ${uploadedCount} تقارير إدارية بنجاح`, { id: clinicToastId });
-          // Send WhatsApp template with PDF links
-          toast.promise(
-            sendShiftCloseReportsWhatsApp(shiftId, user?.name ?? ''),
-            {
-              loading: 'جاري إرسال رابط التقارير عبر الواتساب...',
-              success: 'تم إرسال رابط التقارير عبر الواتساب',
-              error: (err) => `فشل إرسال الواتساب: ${err.message}`,
-            }
-          );
-        } else {
-          toast.error(`فشل رفع التقارير الإدارية: ${result.error}`, { id: clinicToastId });
-        }
-      })();
-
-      // Emit realtime event: close-general-shift
-      try {
-        const realtimeUrl = import.meta.env.VITE_REALTIME_URL || realtimeUrlFromConstants;
-        fetch(`${realtimeUrl}/emit/close-general-shift`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-internal-token': import.meta.env.VITE_SERVER_AUTH_TOKEN || 'changeme'
-          },
-          body: JSON.stringify({
-            user_id: user?.id,
-            user_name: user?.name,
-            shift_id: shiftId,
-            closed_at: new Date().toISOString()
-          })
-        }).catch(() => {
-          // Silent fail; the shift was closed successfully
-        });
-      } catch {
-        // Ignore realtime emit errors
-      }
-    },
-    onError: () => {
-      // toast.error('فشل إغلاق الوردية');
-    },
   });
 
   const [isSyncing, setIsSyncing] = useState(false);

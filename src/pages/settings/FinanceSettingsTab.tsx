@@ -348,6 +348,11 @@ export default function FinanceSettingsTab() {
                     value={findAcc(globalAccs.labRevenueAccountId)}
                     onChange={v => updateGlobalAcc({ labRevenueAccountId: v?.id ?? null })}
                   />
+                  <AccPicker
+                    label="حساب مردودات المختبر"
+                    value={findAcc(globalAccs.labRefundsAccountId)}
+                    onChange={v => updateGlobalAcc({ labRefundsAccountId: v?.id ?? null })}
+                  />
                 </Stack>
               </Paper>
 

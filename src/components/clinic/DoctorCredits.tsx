@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import apiClient from "@/services/api";
+import { sendDoctorShiftWhatsApp } from "@/services/reportService";
 import JournalEntryDialog from "./JournalEntryDialog";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import {
@@ -257,6 +259,18 @@ function DoctorCredits({ setAllMoneyUpdatedLab }: DoctorsCreditsProps) {
         // Open journal entry dialog after proofing succeeds
         // setJournalAmounts({ cash: cashAmount, bank: bankAmount, total: temp, clinicCashTotal: clinicTotals.cash, clinicBankTotal: clinicTotals.bank });
         // setShowJournalDialog(true);
+
+        sendDoctorShiftWhatsApp(selectedDoctorShift.id)
+          .then((result) => {
+            if (result.success) {
+              toast.success("تم إرسال ملخص الاستحقاق إلى الطبيب عبر واتساب");
+            } else {
+              toast.error(result.error || "فشل إرسال الملخص عبر واتساب");
+            }
+          })
+          .catch((error) => {
+            toast.error(error?.response?.data?.error || "فشل إرسال الملخص عبر واتساب");
+          });
       })
       .catch((error) => {
         alert(error?.response?.data?.message || "فشل اثبات الاستحقاق");
@@ -499,9 +513,8 @@ function DoctorCredits({ setAllMoneyUpdatedLab }: DoctorsCreditsProps) {
               disabled={
                 clinicTotalsLoading ||
                 isAddingCost ||
-                hasUnpaidServices ||
-                cashAmount > clinicTotals.cash ||
-                bankAmount > clinicTotals.bank
+                hasUnpaidServices 
+                // cashAmount > clinicTotals.cash ||    bankAmount > clinicTotals.bank
               }
             >
               {isAddingCost ? "جاري المعالجة..." : "خصم  الاستحقاق النقدي"}

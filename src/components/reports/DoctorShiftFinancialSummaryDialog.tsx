@@ -16,12 +16,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Loader2, Calendar, DollarSign, Eye, Printer, FileSpreadsheet } from 'lucide-react'; // Added Eye, Printer
+import { Loader2, Calendar, DollarSign, Eye, Printer, FileSpreadsheet, MessageCircle } from 'lucide-react'; // Added Eye, Printer
 
 import type { DoctorShiftReportItem, DoctorShiftFinancialSummary } from '@/types/reports';
 import { ScrollArea } from '@radix-ui/react-scroll-area';
 import { downloadDoctorShiftFinancialSummaryPdf, getDoctorShiftFinancialSummary } from '@/services/reportService';
 import PatientFinancialBreakdownDialog from '@/pages/reports/PatientFinancialBreakdownDialog';
+import SendDoctorShiftWhatsAppDialog from '@/components/reports/SendDoctorShiftWhatsAppDialog';
 import { toast } from 'sonner';
 
 interface DoctorShiftFinancialSummaryDialogProps {
@@ -48,6 +49,7 @@ const DoctorShiftFinancialSummaryDialog: React.FC<DoctorShiftFinancialSummaryDia
   const { t, i18n } = useTranslation(['reports', 'common']);
   const dateLocale = i18n.language.startsWith('ar') ? arSA : enUS;
   const [showPatientBreakdownDialog, setShowPatientBreakdownDialog] = useState(false);
+  const [showSendWhatsAppDialog, setShowSendWhatsAppDialog] = useState(false);
 
   const { data: summary, isLoading, error, isFetching } = useQuery<DoctorShiftFinancialSummary, Error>({
     queryKey: ['doctorShiftFinancialSummary', doctorShift?.id],
@@ -66,6 +68,7 @@ const DoctorShiftFinancialSummaryDialog: React.FC<DoctorShiftFinancialSummaryDia
   const handleMainDialogOpenChange = (open: boolean) => {
     if (!open) {
         setShowPatientBreakdownDialog(false);
+        setShowSendWhatsAppDialog(false);
     }
     onOpenChange(open);
   };
@@ -215,9 +218,19 @@ const DoctorShiftFinancialSummaryDialog: React.FC<DoctorShiftFinancialSummaryDia
                       )}
                       {t("reports:doctorShiftsReport.financialSummary")}
                     </Button>
+            {summary && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowSendWhatsAppDialog(true)}
+              >
+                <MessageCircle className="ltr:mr-2 rtl:ml-2 h-4 w-4" />
+                إرسال للطبيب
+              </Button>
+            )}
             <DialogClose asChild>
               <Button type="button" variant="outline">{t('common:close')}</Button>
-             
+
             </DialogClose>
           </DialogFooter>
         </DialogContent>
@@ -231,6 +244,15 @@ const DoctorShiftFinancialSummaryDialog: React.FC<DoctorShiftFinancialSummaryDia
             patientsBreakdown={summary.patients_breakdown || []} // Pass empty array if undefined
             doctorName={doctorShift.doctor_name}
             shiftId={doctorShift.id}
+        />
+      )}
+
+      {summary && doctorShift && (
+        <SendDoctorShiftWhatsAppDialog
+          open={showSendWhatsAppDialog}
+          onClose={() => setShowSendWhatsAppDialog(false)}
+          doctorShiftId={doctorShift.id}
+          doctorPhone={summary.doctor_phone}
         />
       )}
     </>

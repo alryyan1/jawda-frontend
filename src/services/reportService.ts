@@ -2,6 +2,7 @@
 import type { PaginatedResponse } from '@/types/common';
 import apiClient from './api';
 import type { DoctorShiftFinancialSummary, DoctorShiftReportItem, MonthlyServiceIncomeReportResponse, ServiceStatisticItem, YearlyPatientFrequencyReportResponse, MonthlyLabIncomeReportResponse, LabTestStatisticItem, LabGeneralReportItem, LabGeneralReportFilters, LabGeneralReportWithUserRevenue, PatientServiceCostReportResponse, LabRequestDiscountReportResponse, PatientPhoneReportResponse } from '@/types/reports';
+import type { SendWhatsAppResult } from '@/types/doses';
 
 export interface DoctorShiftReportFilters {
   page?: number;
@@ -142,6 +143,16 @@ export const getDoctorShiftFinancialSummary = async (doctorShiftId: number): Pro
   // Backend returns { data: DoctorShiftFinancialSummary }
   const response = await apiClient.get<{ data: DoctorShiftFinancialSummary }>(`/doctor-shifts/${doctorShiftId}/financial-summary`);
   return response.data.data;
+};
+
+/**
+ * Sends the doctor a WhatsApp summary of this shift (date, patient count,
+ * net entitlement) via the "doctor_shift_summary" template, to their own
+ * phone number unless `phone` overrides it.
+ */
+export const sendDoctorShiftWhatsApp = async (doctorShiftId: number, phone?: string): Promise<SendWhatsAppResult> => {
+  const response = await apiClient.post<SendWhatsAppResult>(`/doctor-shifts/${doctorShiftId}/send-whatsapp`, { phone });
+  return response.data;
 };
 export const downloadThermalReceiptPdf = async (visitId: number): Promise<Blob> => {
   const response = await apiClient.get(`/visits/${visitId}/thermal-receipt/pdf`, {

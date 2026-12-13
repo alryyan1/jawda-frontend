@@ -97,6 +97,7 @@ export interface PatientVisitFinancialBreakdown {
 export interface DoctorShiftFinancialSummary {
   doctor_shift_id: number;
   doctor_name: string;
+  doctor_phone?: string | null;
   start_time: string | null;
   end_time: string | null;
   status: string; // 'Open' or 'Closed'

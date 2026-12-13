@@ -1,13 +1,28 @@
 import { useState, forwardRef, useImperativeHandle } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { getDoctorVisitById, recordServicePayment } from "@/services/visitService";
+import {
+  getDoctorVisitById,
+  recordServicePayment,
+  deleteDoctorVisit,
+} from "@/services/visitService";
 import { getRequestedServicesForVisit } from "@/services/visitService";
+import { getSettings } from "@/services/settingService";
 import type { RequestedService } from "@/types/services";
 import PatientCompanyDetails from "../lab/reception/PatientCompanyDetails";
 import PdfPreviewDialog from "../common/PdfPreviewDialog";
 import FileVisitsDialog from "../doctor-portal/FileVisitsDialog";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Loader2,
   DollarSign,
@@ -21,6 +36,7 @@ import {
   FolderOpen,
   History,
   AlertCircle,
+  Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -36,6 +52,8 @@ export interface PatientDetailsColumnClinicProps {
   activeTab?: 'services' | 'lab';
   /** Switches the workspace to a visit picked from the "same file" history dialog. */
   onSelectVisitId?: (visitId: number) => void;
+  /** Called after the visit is successfully deleted, so the parent can clear the selection. */
+  onVisitDeleted?: (visitId: number) => void;
 }
 
 export interface PatientDetailsColumnClinicRef {
@@ -95,14 +113,37 @@ const PatientDetailsColumnClinic = forwardRef<PatientDetailsColumnClinicRef, Pat
   currentClinicShiftId,
   activeTab = 'services',
   onSelectVisitId,
+  onVisitDeleted,
 }, ref) => {
   const queryClient = useQueryClient();
   const { user, currentClinicShift } = useAuth();
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isPdfDialogOpen, setIsPdfDialogOpen] = useState(false);
   const [isFileVisitsOpen, setIsFileVisitsOpen] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const { can } = useAuthorization();
   const { defaultPaymentMethodId } = usePaymentMethods();
+
+  const { data: settings } = useQuery({
+    queryKey: ["settings"],
+    queryFn: getSettings,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const deleteVisitMutation = useMutation({
+    mutationFn: () => deleteDoctorVisit(visitId!),
+    onSuccess: () => {
+      toast.success("تم حذف الزيارة بنجاح");
+      setIsDeleteConfirmOpen(false);
+      onVisitDeleted?.(visitId!);
+    },
+    onError: (error: unknown) => {
+      const message =
+        (error as { response?: { data?: { message?: string } } })?.response
+          ?.data?.message || "فشل حذف الزيارة";
+      toast.error(message);
+    },
+  });
 
   const { data: visit, isLoading: isLoadingVisit } = useQuery({
     queryKey: ["doctorVisit", visitId],
@@ -399,8 +440,43 @@ const PatientDetailsColumnClinic = forwardRef<PatientDetailsColumnClinicRef, Pat
               عرض الفاتورة
             </Button>
           )}
+
+          {settings?.enable_doctor_visit_delete && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full gap-1.5 text-xs text-destructive hover:bg-destructive/10"
+              onClick={() => setIsDeleteConfirmOpen(true)}
+              disabled={deleteVisitMutation.isPending}
+            >
+              {deleteVisitMutation.isPending
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                : <Trash2 className="h-3.5 w-3.5" />}
+              حذف الزيارة
+            </Button>
+          )}
         </div>
       </div>
+
+      <AlertDialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>تأكيد حذف الزيارة</AlertDialogTitle>
+            <AlertDialogDescription>
+              هل أنت متأكد من حذف هذه الزيارة؟ يمكن استعادتها لاحقاً من الإعدادات.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteVisitMutation.mutate()}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              تأكيد الحذف
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <PdfPreviewDialog
         isOpen={isPdfDialogOpen}

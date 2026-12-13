@@ -149,6 +149,17 @@ const ClinicPage: React.FC = () => {
     setShowPatientHistory(false);
   }, [queryClient, activeDoctorShift]);
 
+  const handleVisitDeleted = useCallback((visitId: number) => {
+    const shiftId = activeDoctorShift?.id;
+    if (shiftId) {
+      queryClient.setQueryData<ActivePatientVisit[]>(
+        ['activePatients', shiftId],
+        (old) => old?.filter((v) => v.id !== visitId),
+      );
+    }
+    setSelectedPatientVisit((prev) => (prev?.visitId === visitId ? null : prev));
+  }, [activeDoctorShift, queryClient]);
+
   // Search patients function
   const searchPatients = useCallback(async (query: string) => {
     try {
@@ -514,6 +525,7 @@ const ClinicPage: React.FC = () => {
               currentClinicShiftId={activeDoctorShift?.id || null}
               activeTab={activeWorkspaceTab}
               onSelectVisitId={handleSelectVisitId}
+              onVisitDeleted={handleVisitDeleted}
               onPrintReceipt={() => {
                 // Print receipt functionality
               }}
@@ -589,6 +601,7 @@ const ClinicPage: React.FC = () => {
               currentClinicShiftId={activeDoctorShift?.id || null}
               activeTab={activeWorkspaceTab}
               onSelectVisitId={handleSelectVisitId}
+              onVisitDeleted={handleVisitDeleted}
               onPrintReceipt={() => {
                 // Print receipt functionality
               }}

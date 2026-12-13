@@ -218,6 +218,30 @@ export const getSameFileVisits = async (visitId: number): Promise<DoctorVisit[]>
   return response.data.data;
 };
 
+/**
+ * Soft-deletes a doctor visit. Gated server-side by the
+ * 'enable_doctor_visit_delete' application setting.
+ */
+export const deleteDoctorVisit = async (visitId: number): Promise<void> => {
+  await apiClient.delete(`${VISIT_API_URL_BASE}/${visitId}`);
+};
+
+export const getTrashedDoctorVisits = async (): Promise<DoctorVisit[]> => {
+  const response = await apiClient.get<{ data: DoctorVisit[] }>(
+    `${VISIT_API_URL_BASE}/trashed`,
+  );
+  return response.data.data;
+};
+
+export const restoreDoctorVisit = async (
+  visitId: number,
+): Promise<DoctorVisit> => {
+  const response = await apiClient.post<{ message: string; data: DoctorVisit }>(
+    `${VISIT_API_URL_BASE}/${visitId}/restore`,
+  );
+  return response.data.data;
+};
+
 export const reassignDoctorVisitToShift = async (
   visitId: number,
   targetDoctorShiftId: number,

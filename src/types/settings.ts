@@ -68,6 +68,7 @@ export interface Setting {
   prevent_backdated_entry?: boolean;
   enforce_shift_hours?: boolean;
   enforce_unpaid_services_guard?: boolean;
+  enable_doctor_visit_delete?: boolean;
   require_patient_phone?: boolean;
   show_patient_address_field?: boolean;
   whatsapp_number?: string | null;

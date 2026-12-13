@@ -27,8 +27,19 @@ import {
   FormControl,
   InputLabel,
   Grid,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  List,
+  ListItem,
+  ListItemText,
 } from "@mui/material";
-import { CloudUpload } from "@mui/icons-material";
+import { CloudUpload, RestoreFromTrash } from "@mui/icons-material";
+import {
+  getTrashedDoctorVisits,
+  restoreDoctorVisit,
+} from "@/services/visitService";
 
 import type { Setting } from "@/types/settings";
 import { getSettings, updateSettings, invalidateFirestoreFacilityIdCache } from "@/services/settingService";
@@ -97,6 +108,7 @@ type SettingsFormData = {
   prevent_backdated_entry?: boolean;
   enforce_shift_hours?: boolean;
   enforce_unpaid_services_guard?: boolean;
+  enable_doctor_visit_delete?: boolean;
   require_patient_phone?: boolean;
   show_patient_address_field?: boolean;
   whatsapp_number?: string;
@@ -127,6 +139,27 @@ type SettingsFormData = {
 const SettingsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("basic");
+  const [trashedVisitsDialogOpen, setTrashedVisitsDialogOpen] = useState(false);
+
+  const { data: trashedVisits = [], isLoading: isLoadingTrashedVisits } = useQuery({
+    queryKey: ["trashedDoctorVisits"],
+    queryFn: getTrashedDoctorVisits,
+    enabled: trashedVisitsDialogOpen,
+  });
+
+  const restoreVisitMutation = useMutation({
+    mutationFn: (visitId: number) => restoreDoctorVisit(visitId),
+    onSuccess: () => {
+      toast.success("تم استعادة الزيارة بنجاح");
+      queryClient.invalidateQueries({ queryKey: ["trashedDoctorVisits"] });
+    },
+    onError: (error: unknown) => {
+      const message =
+        (error as { response?: { data?: { message?: string } } })?.response
+          ?.data?.message || "فشل استعادة الزيارة";
+      toast.error(message);
+    },
+  });
 
   const {
     data: settings,
@@ -158,6 +191,7 @@ const SettingsPage: React.FC = () => {
 
       enforce_shift_hours: undefined,
       enforce_unpaid_services_guard: undefined,
+      enable_doctor_visit_delete: undefined,
 
       // Lab Workflow Settings
       send_result_after_auth: undefined,
@@ -257,6 +291,8 @@ const SettingsPage: React.FC = () => {
           (settings as any).enforce_shift_hours ?? undefined,
         enforce_unpaid_services_guard:
           (settings as any).enforce_unpaid_services_guard ?? undefined,
+        enable_doctor_visit_delete:
+          (settings as any).enable_doctor_visit_delete ?? undefined,
         require_patient_phone:
           (settings as any).require_patient_phone ?? undefined,
         show_patient_address_field:
@@ -1387,6 +1423,37 @@ const SettingsPage: React.FC = () => {
                   </Box>
                 }
               />
+
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    {...control.register("enable_doctor_visit_delete")}
+                    checked={!!watchedValues.enable_doctor_visit_delete}
+                  />
+                }
+                label={
+                  <Box>
+                    <Typography variant="body1">
+                      السماح بحذف الزيارات
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      عند التفعيل، يمكن حذف زيارة المريض (حذف مؤقت قابل
+                      للاستعادة). عند التعطيل، لا يمكن حذف أي زيارة من النظام.
+                    </Typography>
+                  </Box>
+                }
+              />
+
+              <Box>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<RestoreFromTrash fontSize="small" />}
+                  onClick={() => setTrashedVisitsDialogOpen(true)}
+                >
+                  الزيارات المحذوفة
+                </Button>
+              </Box>
             </Stack>
           </Paper>
         )}
@@ -1508,6 +1575,54 @@ const SettingsPage: React.FC = () => {
           </Button>
         </Box>
       </Box>
+
+      <Dialog
+        open={trashedVisitsDialogOpen}
+        onClose={() => setTrashedVisitsDialogOpen(false)}
+        fullWidth
+        maxWidth="sm"
+        dir="rtl"
+      >
+        <DialogTitle>الزيارات المحذوفة</DialogTitle>
+        <DialogContent dividers>
+          {isLoadingTrashedVisits ? (
+            <Box display="flex" justifyContent="center" p={3}>
+              <CircularProgress size={28} />
+            </Box>
+          ) : trashedVisits.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+              لا توجد زيارات محذوفة
+            </Typography>
+          ) : (
+            <List>
+              {trashedVisits.map((visit) => (
+                <ListItem
+                  key={visit.id}
+                  secondaryAction={
+                    <IconButton
+                      edge="end"
+                      color="primary"
+                      title="استعادة"
+                      onClick={() => restoreVisitMutation.mutate(visit.id)}
+                      disabled={restoreVisitMutation.isPending}
+                    >
+                      <RestoreFromTrash fontSize="small" />
+                    </IconButton>
+                  }
+                >
+                  <ListItemText
+                    primary={`زيارة رقم ${visit.id} - ${visit.patient?.name ?? ""}`}
+                    secondary={visit.doctor?.name}
+                  />
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTrashedVisitsDialogOpen(false)}>إغلاق</Button>
+        </DialogActions>
+      </Dialog>
     </Container>
   );
 };

@@ -45,6 +45,7 @@ import {
   PrinterIcon,
   Zap,
   Coins,
+  Undo2,
 } from "lucide-react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -57,6 +58,8 @@ import {
   markRequestedServiceDone,
 } from "@/services/visitService";
 import ManageServiceDepositsDialog from "./ManageServiceDepositsDialog";
+import RequestRefundDialog from "@/components/lab/reception/RequestRefundDialog";
+import { requestServiceRefund } from "@/services/requestedServiceRefundService";
 import type { AxiosError } from "axios";
 import {
   getDepositsForRequestedService,
@@ -423,6 +426,37 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
     useState(false);
   const [selectedServiceForDeposits, setSelectedServiceForDeposits] =
     useState<RequestedService | null>(null);
+
+  // Refund request dialog
+  const [refundDialogOpen, setRefundDialogOpen] = useState(false);
+  const [serviceForRefund, setServiceForRefund] =
+    useState<RequestedService | null>(null);
+
+  const requestRefundMutation = useMutation({
+    mutationFn: ({ requestedServiceId, reason }: { requestedServiceId: number; reason: string }) =>
+      requestServiceRefund(requestedServiceId, { reason: reason || undefined }),
+    onSuccess: () => {
+      toast.success("تم إرسال طلب الاسترجاع بنجاح");
+      queryClient.invalidateQueries({
+        queryKey: ["requestedServicesForVisit", visitId],
+      });
+      setRefundDialogOpen(false);
+      setServiceForRefund(null);
+    },
+    onError: (error: AxiosError<{ message?: string }>) => {
+      toast.error(error.response?.data?.message || "فشل إرسال طلب الاسترجاع");
+    },
+  });
+
+  const handleOpenRefundDialog = (requestedService: RequestedService) => {
+    setServiceForRefund(requestedService);
+    setRefundDialogOpen(true);
+  };
+
+  const handleSubmitRefundRequest = (reason: string) => {
+    if (!serviceForRefund) return;
+    requestRefundMutation.mutate({ requestedServiceId: serviceForRefund.id, reason });
+  };
 
   // PDF Preview state
   const [isPdfPreviewOpen, setIsPdfPreviewOpen] = useState(false);
@@ -1065,7 +1099,7 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
         )}
         <Dialog
           open={!!serviceToDelete}
-          onClose={() => { setServiceToDelete(null); setServiceToDeleteObj(null); }}
+          onClose={() => setServiceToDelete(null)}
         >
           <DialogTitle>تأكيد الحذف</DialogTitle>
           <DialogContent>
@@ -1074,7 +1108,7 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
             </DialogContentText>
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => { setServiceToDelete(null); setServiceToDeleteObj(null); }}>إلغاء</Button>
+            <Button onClick={() => setServiceToDelete(null)}>إلغاء</Button>
             <Button
               color="error"
               onClick={() =>
@@ -1102,6 +1136,18 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
             onAllDepositsUpdated={handleDepositsUpdated}
           />
         )}
+
+        <RequestRefundDialog
+          isOpen={refundDialogOpen}
+          onOpenChange={(open) => {
+            setRefundDialogOpen(open);
+            if (!open) setServiceForRefund(null);
+          }}
+          amountPaid={Number(serviceForRefund?.amount_paid) || 0}
+          testName={serviceForRefund?.service?.name}
+          onSubmit={handleSubmitRefundRequest}
+          isSaving={requestRefundMutation.isPending}
+        />
 
         {rowOptionsService && (
           <Dialog
@@ -1199,11 +1245,11 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
                         label="نسبة التخفيض"
                         size="small"
                         disabled={
-                          !hasRole('admin') && (
+                          rowOptionsService.amount_paid > 0 ||
+                          (!hasRole('admin') && (
                             !can("تخفيض خدمه") ||
-                            user?.id != rowOptionsService.user_id ||
-                            rowOptionsService.amount_paid > 0
-                          )
+                            user?.id != rowOptionsService.user_id
+                          ))
                         }
                         value={rowOptionsData.discount_per}
                         onChange={(e) =>
@@ -1232,11 +1278,11 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
                         size="small"
                         slotProps={{ input: { inputProps: { min: 0, step: 0.5 } } }}
                         disabled={
-                          !hasRole('admin') && (
+                          rowOptionsService.amount_paid > 0 ||
+                          (!hasRole('admin') && (
                             !can("تخفيض خدمه") ||
-                            user?.id != rowOptionsService.user_id ||
-                            rowOptionsService.amount_paid > 0
-                          )
+                            user?.id != rowOptionsService.user_id
+                          ))
                         }
                         value={rowOptionsData.discount ?? 0}
                         onChange={(e) =>
@@ -1253,6 +1299,7 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
               <Box
                 display="flex"
                 flexDirection="row"
+                flexWrap="wrap"
                 justifyContent="space-between"
                 gap={1.25}
                 mt={2}
@@ -1282,13 +1329,38 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
                       دفع
                     </Button>
                   )}
+                {rowOptionsService &&
+                  Number(rowOptionsService.amount_paid) > 0 &&
+                  !rowOptionsService.refunded_at &&
+                  (rowOptionsService.pending_refund_request ? (
+                    <Button
+                      variant="outlined"
+                      color="warning"
+                      disabled
+                      startIcon={<Undo2 className="h-4 w-4" />}
+                    >
+                      طلب استرجاع معلّق
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outlined"
+                      color="warning"
+                      onClick={() => {
+                        setIsRowOptionsDialogOpen(false);
+                        handleOpenRefundDialog(rowOptionsService);
+                      }}
+                      disabled={!can("طلب استرجاع خدمه")}
+                      startIcon={<Undo2 className="h-4 w-4" />}
+                    >
+                      طلب استرجاع
+                    </Button>
+                  ))}
                 <Button
                   color="error"
                   variant="outlined"
                   onClick={() => {
                     setIsRowOptionsDialogOpen(false);
                     setServiceToDelete(rowOptionsService.id);
-                    setServiceToDeleteObj(rowOptionsService);
                   }}
                   startIcon={<Trash2 className="h-4 w-4" />}
                   disabled={!can("حذف خدمه مضافه")}

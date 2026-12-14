@@ -223,6 +223,7 @@ export const allMainNavItems: NavItem[] = [
   { to: "/lab-sample-collection", label: "جمع العينات", icon: Syringe },
   { to: "/lab-workstation", label: "نتائج المختبر", icon: FlaskConical },
   { to: "/lab-refund-requests", label: "طلبات استرجاع المختبر", icon: Undo2 },
+  { to: "/service-refund-requests", label: "طلبات استرجاع الخدمات", icon: Undo2 },
   // { to: '/laboratory/offers', label: 'عروض التحاليل', icon: Package },
   { to: "/patients", label: "المرضى", icon: Users },
   { to: "/cash-reconciliation", label: "الفئات الماليه", icon: CreditCard },

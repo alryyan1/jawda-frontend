@@ -324,6 +324,11 @@ export default function FinanceSettingsTab() {
                     onChange={v => updateGlobalAcc({ clinicRevenueAccountId: v?.id ?? null })}
                   />
                   <AccPicker
+                    label="حساب مردودات خدمات العيادة"
+                    value={findAcc(globalAccs.clinicRefundsAccountId)}
+                    onChange={v => updateGlobalAcc({ clinicRefundsAccountId: v?.id ?? null })}
+                  />
+                  <AccPicker
                     label="حساب ذمم الأطباء (الدائنون) *"
                     value={findAcc(globalAccs.doctorReceivablesAccountId)}
                     onChange={v => updateGlobalAcc({ doctorReceivablesAccountId: v?.id ?? null })}

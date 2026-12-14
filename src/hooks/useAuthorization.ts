@@ -27,6 +27,8 @@ export type PermissionName =
   | 'الغاء سداد خدمه'             // Cancel service payment
   | 'حذف خدمه مضافه'             // Delete added service
   | 'تخفيض خدمه'                  // Reduce service
+  | 'طلب استرجاع خدمه'            // Request a service refund
+  | 'تطبيق استرجاع خدمه'          // Apply a service refund
 
   // Patient Management
   | 'تسجيل مريض كاش'              // Register cash patient

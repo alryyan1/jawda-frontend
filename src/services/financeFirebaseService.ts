@@ -100,6 +100,9 @@ export interface FinanceGlobalAccounts {
    *  separate from labRevenueAccountId so refunds net against revenue in
    *  reports instead of silently shrinking the revenue account itself. */
   labRefundsAccountId: string | null;
+  /** Contra-revenue account for clinic service refunds ("مردودات خدمات العيادة") —
+   *  kept separate from clinicRevenueAccountId for the same reason as labRefundsAccountId. */
+  clinicRefundsAccountId: string | null;
 }
 
 export const DEFAULT_GLOBAL: FinanceGlobalAccounts = {
@@ -110,6 +113,7 @@ export const DEFAULT_GLOBAL: FinanceGlobalAccounts = {
   insuranceReceivableAccountId: null,
   labRevenueAccountId: null,
   labRefundsAccountId: null,
+  clinicRefundsAccountId: null,
 };
 
 export function isGlobalComplete(a: FinanceGlobalAccounts) {
@@ -373,6 +377,7 @@ export async function fetchGlobalJournalSettings(): Promise<FinanceGlobalAccount
     insuranceReceivableAccountId: d.insuranceReceivableAccountId ?? null,
     labRevenueAccountId: d.labRevenueAccountId ?? null,
     labRefundsAccountId: d.labRefundsAccountId ?? null,
+    clinicRefundsAccountId: d.clinicRefundsAccountId ?? null,
   };
 }
 

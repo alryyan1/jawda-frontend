@@ -1,5 +1,5 @@
 // src/types/services.ts
-import type { User } from './auth'; // Assuming User type
+import type { User, UserStripped } from './auth'; // Assuming User type
 import type { PaymentMethod } from './paymentMethods';
 
 export interface ServiceGroup {
@@ -35,8 +35,33 @@ export interface RequestedService {
   nurse_note: string;
   done: boolean;
   approval: boolean;
+  refunded_at?: string | null; // Set once a refund request for this service has been applied
+  pending_refund_request?: RequestedServiceRefund | null; // A requested-but-not-yet-applied refund, if any
   created_at: string;
 }
+
+// --- RequestedServiceRefund (request/apply refund workflow for a paid RequestedService) ---
+export interface RequestedServiceRefund {
+  id: number;
+  requested_service_id: number;
+  service_name?: string | null;
+  doctor_visit_id?: number | null;
+  visit_shift_id?: number | null;
+  patient_name?: string | null;
+  amount: number;
+  reason?: string | null;
+  requested_by: number;
+  requested_by_user?: UserStripped | null;
+  payment_method_id?: number | null;
+  payment_method?: PaymentMethod | null;
+  applied_by?: number | null;
+  applied_by_user?: UserStripped | null;
+  applied_at?: string | null; // null = still pending
+  shift_id?: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Service {
   id: number;
   name: string;

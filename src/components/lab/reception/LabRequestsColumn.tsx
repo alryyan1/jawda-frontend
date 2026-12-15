@@ -1,6 +1,6 @@
 // src/components/lab/reception/LabRequestsColumn.tsx
 import React, { useState, useCallback } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 // UI
@@ -42,6 +42,7 @@ import {
   requestLabRequestRefund,
 } from "@/services/labRequestService";
 import { updatePatient } from "@/services/patientService";
+import { getSettings } from "@/services/settingService";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAuthorization } from "@/hooks/useAuthorization";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
@@ -109,6 +110,12 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
   const { currentClinicShift, user } = useAuth();
   const { can } = useAuthorization();
   const { paymentMethods, defaultPaymentMethodId } = usePaymentMethods();
+  const { data: settings } = useQuery({
+    queryKey: ["settings"],
+    queryFn: getSettings,
+    staleTime: 5 * 60 * 1000,
+  });
+  const isRefundFeatureEnabled = settings?.enable_refund_feature !== false;
   const bankPaymentMethodId = paymentMethods.find((method) => method.code === "bank")?.id;
   console.log(paymentMethods, "paymentMethods");
   console.log(bankPaymentMethodId, "bankPaymentMethodId");
@@ -657,23 +664,47 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
                               )}
 
                               {request.amount_paid > 0 ? (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-8 w-8 p-0 text-orange-600 hover:bg-orange-50 hover:text-orange-800"
-                                  onClick={() => handleOpenRefundDialog(request)}
-                                  disabled={
-                                    requestRefundMutation.isPending ||
-                                    visit?.patient?.result_print_date != null ||
-                                    !can("طلب استرجاع فحص") ||
-                                    visit?.result_auth == true ||
-                                    (user?.id != request.user_deposited && request.user_deposited != null) ||
-                                    isShiftLocked
-                                  }
-                                  title="طلب استرجاع"
-                                >
-                                  <Undo2 className="h-4 w-4" />
-                                </Button>
+                                isRefundFeatureEnabled ? (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0 text-orange-600 hover:bg-orange-50 hover:text-orange-800"
+                                    onClick={() => handleOpenRefundDialog(request)}
+                                    disabled={
+                                      requestRefundMutation.isPending ||
+                                      visit?.patient?.result_print_date != null ||
+                                      !can("طلب استرجاع فحص") ||
+                                      visit?.result_auth == true ||
+                                      (user?.id != request.user_deposited && request.user_deposited != null) ||
+                                      isShiftLocked
+                                    }
+                                    title="طلب استرجاع"
+                                  >
+                                    <Undo2 className="h-4 w-4" />
+                                  </Button>
+                                ) : (
+                                  // Refund-request feature disabled — cancel the payment directly instead.
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0 text-yellow-600 hover:bg-yellow-50 hover:text-yellow-800"
+                                    onClick={() => handleUnpayLabRequest(request.id)}
+                                    disabled={
+                                      unpayLabRequestMutation.isPending ||
+                                      visit?.patient?.result_print_date != null ||
+                                      !can("الغاء سداد فحص") ||
+                                      visit?.result_auth == true ||
+                                      isShiftLocked
+                                    }
+                                    title="إلغاء السداد"
+                                  >
+                                    {unpayLabRequestMutation.isPending ? (
+                                      <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                      <XCircle className="h-4 w-4" />
+                                    )}
+                                  </Button>
+                                )
                               ) : (
                                 <Button
                                   variant="ghost"
@@ -811,23 +842,42 @@ const LabRequestsColumn: React.FC<LabRequestsColumnProps> = ({ activeVisitId, vi
                   )}
 
                   {selectedRequestForRowDialog.amount_paid > 0 ? (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        handleOpenRefundDialog(selectedRequestForRowDialog);
-                        setRowActionsDialogOpen(false);
-                      }}
-                      disabled={
-                        requestRefundMutation.isPending ||
-                        visit?.patient?.result_print_date != null ||
-                        !can("طلب استرجاع فحص") ||
-                        (user?.id != selectedRequestForRowDialog.user_deposited && selectedRequestForRowDialog.user_deposited != null) ||
-                        isShiftLocked
-                      }
-                      className="w-full text-orange-700"
-                    >
-                      <Undo2 className="mr-2 h-4 w-4" /> طلب استرجاع
-                    </Button>
+                    isRefundFeatureEnabled ? (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          handleOpenRefundDialog(selectedRequestForRowDialog);
+                          setRowActionsDialogOpen(false);
+                        }}
+                        disabled={
+                          requestRefundMutation.isPending ||
+                          visit?.patient?.result_print_date != null ||
+                          !can("طلب استرجاع فحص") ||
+                          (user?.id != selectedRequestForRowDialog.user_deposited && selectedRequestForRowDialog.user_deposited != null) ||
+                          isShiftLocked
+                        }
+                        className="w-full text-orange-700"
+                      >
+                        <Undo2 className="mr-2 h-4 w-4" /> طلب استرجاع
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          handleUnpayLabRequest(selectedRequestForRowDialog.id);
+                          setRowActionsDialogOpen(false);
+                        }}
+                        disabled={
+                          unpayLabRequestMutation.isPending ||
+                          visit?.patient?.result_print_date != null ||
+                          !can("الغاء سداد فحص") ||
+                          isShiftLocked
+                        }
+                        className="w-full text-yellow-700"
+                      >
+                        <XCircle className="mr-2 h-4 w-4" /> إلغاء السداد
+                      </Button>
+                    )
                   ) : (
                     <Button
                       variant="destructive"

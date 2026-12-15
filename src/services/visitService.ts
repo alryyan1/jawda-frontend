@@ -87,6 +87,21 @@ export const removeRequestedServiceFromVisit = async (
   );
 };
 
+/**
+ * Clears all deposits for a requested service, reverting it to unpaid.
+ * The direct "cancel payment" fallback used when the refund-request
+ * feature is disabled (Setting.enable_refund_feature).
+ */
+export const unpayRequestedService = async (
+  visitId: number,
+  requestedServiceId: number,
+): Promise<RequestedService> => {
+  const response = await apiClient.post<{ data: RequestedService }>(
+    `${VISIT_SERVICES_API_BASE}/${visitId}/requested-services/${requestedServiceId}/unpay`,
+  );
+  return response.data.data;
+};
+
 // --- NEW: Functions for DoctorVisit CRUD and status update ---
 
 /**

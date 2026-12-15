@@ -8,6 +8,7 @@ import {
   Globe,
   Shield,
   BedDouble,
+  Undo2,
 } from "lucide-react";
 import type { PatientLabQueueItem } from "@/types/labWorkflow";
 
@@ -109,6 +110,13 @@ const PatientLabReceptionItem: React.FC<PatientLabReceptionItemProps> = ({
   if (item.from_admission) {
     statusIcons.push(
       <BedDouble key="admission" className="h-2.5 w-2.5 text-purple-500" />
+    );
+  }
+  if (item.has_lab_refund) {
+    statusIcons.push(
+      <Undo2 key="refund" className="h-2.5 w-2.5 text-orange-500">
+        <title>استرداد مختبر</title>
+      </Undo2>
     );
   }
 

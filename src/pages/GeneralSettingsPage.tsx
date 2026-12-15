@@ -109,6 +109,7 @@ type SettingsFormData = {
   enforce_shift_hours?: boolean;
   enforce_unpaid_services_guard?: boolean;
   enable_doctor_visit_delete?: boolean;
+  enable_refund_feature?: boolean;
   require_patient_phone?: boolean;
   show_patient_address_field?: boolean;
   whatsapp_number?: string;
@@ -192,6 +193,7 @@ const SettingsPage: React.FC = () => {
       enforce_shift_hours: undefined,
       enforce_unpaid_services_guard: undefined,
       enable_doctor_visit_delete: undefined,
+      enable_refund_feature: undefined,
 
       // Lab Workflow Settings
       send_result_after_auth: undefined,
@@ -293,6 +295,8 @@ const SettingsPage: React.FC = () => {
           (settings as any).enforce_unpaid_services_guard ?? undefined,
         enable_doctor_visit_delete:
           (settings as any).enable_doctor_visit_delete ?? undefined,
+        enable_refund_feature:
+          (settings as any).enable_refund_feature ?? undefined,
         require_patient_phone:
           (settings as any).require_patient_phone ?? undefined,
         show_patient_address_field:
@@ -1439,6 +1443,28 @@ const SettingsPage: React.FC = () => {
                     <Typography variant="body2" color="text.secondary">
                       عند التفعيل، يمكن حذف زيارة المريض (حذف مؤقت قابل
                       للاستعادة). عند التعطيل، لا يمكن حذف أي زيارة من النظام.
+                    </Typography>
+                  </Box>
+                }
+              />
+
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    {...control.register("enable_refund_feature")}
+                    checked={!!watchedValues.enable_refund_feature}
+                  />
+                }
+                label={
+                  <Box>
+                    <Typography variant="body1">
+                      تفعيل خاصية الاسترداد في المختبر والعيادات
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      عند التفعيل، يتم استرداد الخدمات/الفحوصات المدفوعة عبر
+                      طلب استرجاع يحتاج اعتماداً لاحقاً. عند التعطيل، يظهر بدلاً
+                      من ذلك زر حذف/إلغاء سداد عادي يلغي الدفع مباشرة دون طلب
+                      اعتماد.
                     </Typography>
                   </Box>
                 }

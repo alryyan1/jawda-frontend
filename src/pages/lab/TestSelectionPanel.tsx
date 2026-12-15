@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { Box, Card as MuiCard, Typography, Checkbox as MuiCheckbox, IconButton as MuiIconButton, Button } from '@mui/material';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Undo2 } from 'lucide-react';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { cn } from '@/lib/utils';
@@ -75,6 +75,7 @@ const TestSelectionPanel: React.FC<TestSelectionPanelProps> = ({
                     key={lr.id} 
                     className={cn(
                         "p-2 cursor-pointer  hover:bg-muted dark:hover:bg-muted/40 transition-colors",
+                        (lr.refunded_at || lr.pending_refund_request) && "border-2 border-orange-400 bg-orange-50 dark:bg-orange-950/30",
                         selectedLabRequestId === lr.id && "ring-2 ring-primary bg-primary/20 dark:bg-primary/30 border-primary/50",
                         lr.hidden == false && "",
                         selectedLabRequestId === lr.id && "bg-blue-200! "
@@ -82,18 +83,23 @@ const TestSelectionPanel: React.FC<TestSelectionPanelProps> = ({
                     onClick={() => handleSelectTestForEntry(lr)}
                 >
                     <Box className="flex items-center justify-between gap-2">
-                        <Box className="flex-grow min-w-0  font-bold">
+                        <Box className="flex-grow min-w-0 flex items-center gap-1 font-bold">
+                            {(lr.refunded_at || lr.pending_refund_request) && (
+                                <Undo2 className="h-3.5 w-3.5 flex-shrink-0 text-orange-500">
+                                    <title>{lr.refunded_at ? 'تم استرجاع هذا الفحص' : 'طلب استرداد قيد الاعتماد'}</title>
+                                </Undo2>
+                            )}
                             <Typography sx={{fontWeight: 'bold',color: 'black'}}  className={cn("  truncate", lr.hidden ===  true && "line-through")} title={lr.main_test?.main_test_name}>
                                 {lr.main_test?.main_test_name }
                             </Typography>
-                           
+
                         </Box>
                         <Box className="flex items-center flex-shrink-0 gap-1" onClick={(e) => e.stopPropagation()}>
-                            <MuiCheckbox 
-                                id={`trailer-${lr.id}`} 
-                                checked={lr.hidden == false}
+                            <MuiCheckbox
+                                id={`trailer-${lr.id}`}
+                                checked={lr.refunded_at ? false : lr.hidden == false}
                                 onChange={() => handleTrailerChange(lr.id, lr.hidden)}
-                                disabled={updateHiddenFlagMutation.isPending && updateHiddenFlagMutation.variables?.labRequestId === lr.id}
+                                disabled={!!lr.refunded_at || (updateHiddenFlagMutation.isPending && updateHiddenFlagMutation.variables?.labRequestId === lr.id)}
                                 inputProps={{ 'aria-label': 'تحديد ' }}
                                 size="small"
                             />

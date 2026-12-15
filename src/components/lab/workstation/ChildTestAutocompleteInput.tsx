@@ -49,6 +49,8 @@ interface ChildTestAutocompleteInputProps {
   // For autosave trigger (optional, can be handled by parent watching RHF value)
   // onValueActuallyChanged: (newValue: string | ChildTestOption | null) => void;
   patientLabQueueItem?: PatientLabQueueItem | null;
+  /** True once this child test's lab request has a refund, pending or applied — locks the field. */
+  isRefunded?: boolean;
 }
 
 type OptionType = ChildTestOption | { inputValue: string; name: string };
@@ -89,13 +91,14 @@ const ChildTestAutocompleteInput: React.FC<ChildTestAutocompleteInputProps> = ({
   patientAuthDate,
   visitId,
   onItemUpdated,
-  patientLabQueueItem
+  patientLabQueueItem,
+  isRefunded
 }) => {
   // استخدام نص عربي مباشر بدلاً من i18n
   const { can } = useAuthorization();
   // Check if patient is authorized (auth_date is not null)
   const isPatientAuthorized = patientAuthDate == true;
-  const isDisabled = disabled || isPatientAuthorized;
+  const isDisabled = disabled || isPatientAuthorized || isRefunded;
 
   const [isAutocompleteOpen, setIsAutocompleteOpen] = useState(false);
   const [currentInputValue, setCurrentInputValue] = useState(""); // For the text field part
@@ -260,7 +263,7 @@ const ChildTestAutocompleteInput: React.FC<ChildTestAutocompleteInputProps> = ({
         options={options as OptionType[]} // Use locally managed options (with localStorage caching)
         loading={isLoadingOptions}
         readOnly={isDisabled}
-        disabled={!can('تعديل نتائج المختبر')}
+        disabled={!can('تعديل نتائج المختبر') || isRefunded}
         sx={{
         
           '& .MuiAutocomplete-root': {

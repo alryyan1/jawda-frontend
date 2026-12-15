@@ -100,16 +100,16 @@ const LabReceptionActionPage: React.FC<LabReceptionActionPageProps> = ({
           <ListChecks className="h-5 w-5" />
         </ActionButton>
 
-        {/* <ActionButton label="فلترة حسب الطبيب" onClick={onOpenDoctorFinder}>
+        <ActionButton label="فلترة حسب الطبيب" onClick={onOpenDoctorFinder}>
           <Eye className="h-5 w-5" />
-        </ActionButton> */}
+        </ActionButton> 
 
-        {/* <ActionButton
+        <ActionButton
           label="الفئات"
           onClick={() => window.open(`./cash-reconciliation`, "_blank", "noopener,noreferrer")}
         >
           <Banknote className="h-5 w-5" />
-        </ActionButton> */}
+        </ActionButton>
 
         <Separator className="my-1" />
 

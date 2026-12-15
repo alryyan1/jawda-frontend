@@ -204,8 +204,9 @@ const LabRefundRequestsPage: React.FC = () => {
             <Table>
               <TableHead>
                 <TableRow>
+                  <TableCell>رقم الزيارة</TableCell>
+                  <TableCell>رقم العينة</TableCell>
                   <TableCell>المريض</TableCell>
-                  <TableCell>الورديه</TableCell>
                   <TableCell>الفحص</TableCell>
                   <TableCell>المبلغ</TableCell>
                   <TableCell>السبب</TableCell>
@@ -223,13 +224,14 @@ const LabRefundRequestsPage: React.FC = () => {
                       <TableCell>
                         {refund.doctor_visit_id ? (
                           <Link to={`/lab-reception?visitId=${refund.doctor_visit_id}`} style={{ textDecoration: "none" }}>
-                            <Typography color="primary">{refund.patient_name || `زيارة #${refund.doctor_visit_id}`}</Typography>
+                            <Typography color="primary">#{refund.doctor_visit_id}</Typography>
                           </Link>
                         ) : (
-                          refund.patient_name || "-"
+                          "-"
                         )}
                       </TableCell>
-                      <TableCell>{refund.visit_shift_id ?? "-"}</TableCell>
+                      <TableCell>{refund.visit_number ?? "-"}</TableCell>
+                      <TableCell>{refund.patient_name || "-"}</TableCell>
                       <TableCell>{refund.main_test_name || "-"}</TableCell>
                       <TableCell sx={{ fontWeight: 500 }}>${formatAmount(refund.amount)}</TableCell>
                       <TableCell sx={{ maxWidth: 220 }} title={refund.reason || undefined}>
@@ -279,7 +281,7 @@ const LabRefundRequestsPage: React.FC = () => {
                   );
                 })}
                 <TableRow>
-                  <TableCell colSpan={3} sx={{ fontWeight: 500, textAlign: "right" }}>
+                  <TableCell colSpan={4} sx={{ fontWeight: 500, textAlign: "right" }}>
                     المجموع:
                   </TableCell>
                   <TableCell sx={{ fontWeight: 500 }}>${formatAmount(refunds.reduce((sum, refund) => sum + refund.amount, 0))}</TableCell>

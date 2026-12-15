@@ -54,9 +54,11 @@ import { formatNumber } from "@/lib/utils";
 import {
   updateRequestedServiceDetails,
   removeRequestedServiceFromVisit,
+  unpayRequestedService,
   recordServicePayment,
   markRequestedServiceDone,
 } from "@/services/visitService";
+import { getSettings } from "@/services/settingService";
 import ManageServiceDepositsDialog from "./ManageServiceDepositsDialog";
 import RequestRefundDialog from "@/components/lab/reception/RequestRefundDialog";
 import { requestServiceRefund } from "@/services/requestedServiceRefundService";
@@ -422,6 +424,12 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
     price: 0,
   });
   const { can, hasRole } = useAuthorization();
+  const { data: settings } = useQuery({
+    queryKey: ["settings"],
+    queryFn: getSettings,
+    staleTime: 5 * 60 * 1000,
+  });
+  const isRefundFeatureEnabled = settings?.enable_refund_feature !== false;
   const [isManageDepositsDialogOpen, setIsManageDepositsDialogOpen] =
     useState(false);
   const [selectedServiceForDeposits, setSelectedServiceForDeposits] =
@@ -662,6 +670,24 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
       toast.error(
         (error.response?.data as { message?: string })?.message ||
           "فشل في الحذف",
+      );
+    },
+  });
+
+  const unpayMutation = useMutation({
+    mutationFn: (requestedServiceId: number) =>
+      unpayRequestedService(visitId, requestedServiceId),
+    onSuccess: () => {
+      toast.success("تم إلغاء السداد بنجاح");
+      queryClient.invalidateQueries({
+        queryKey: ["requestedServicesForVisit", visitId],
+        exact: true,
+      });
+    },
+    onError: (error: AxiosError) => {
+      toast.error(
+        (error.response?.data as { message?: string })?.message ||
+          "فشل إلغاء السداد",
       );
     },
   });
@@ -1332,7 +1358,22 @@ const RequestedServicesTable: React.FC<RequestedServicesTableProps> = ({
                 {rowOptionsService &&
                   Number(rowOptionsService.amount_paid) > 0 &&
                   !rowOptionsService.refunded_at &&
-                  (rowOptionsService.pending_refund_request ? (
+                  (!isRefundFeatureEnabled ? (
+                    <Button
+                      variant="outlined"
+                      color="warning"
+                      onClick={() => {
+                        setIsRowOptionsDialogOpen(false);
+                        unpayMutation.mutate(rowOptionsService.id);
+                      }}
+                      disabled={
+                        unpayMutation.isPending || !can("الغاء سداد خدمه")
+                      }
+                      startIcon={<Undo2 className="h-4 w-4" />}
+                    >
+                      إلغاء السداد
+                    </Button>
+                  ) : rowOptionsService.pending_refund_request ? (
                     <Button
                       variant="outlined"
                       color="warning"

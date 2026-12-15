@@ -70,6 +70,7 @@ export interface PatientLabQueueItem { // For the leftmost list
   pending_result_count: number; // Number of pending results
   lab_to_lab_object_id?: string | null; // Present if this patient came from lab-to-lab integration
   from_admission?: boolean; // True if this patient was created from the inpatient admission system
+  has_lab_refund?: boolean; // True if at least one of this visit's lab requests has a refund request, pending or applied
   // status_summary?: string; // e.g. "3 Pending, 1 Complete"
 }
 

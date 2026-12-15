@@ -105,6 +105,7 @@ export interface LabRequestRefund {
   doctor_visit_id?: number | null;
   visit_shift_id?: number | null;
   patient_name?: string | null;
+  visit_number?: number | null;
   amount: number;
   reason?: string | null;
   requested_by: number;

@@ -207,7 +207,7 @@ const ServiceRefundRequestsPage: React.FC = () => {
               <TableHead>
                 <TableRow>
                   <TableCell>المريض</TableCell>
-                  <TableCell>الورديه</TableCell>
+                  {/* <TableCell>الورديه</TableCell> */}
                   <TableCell>الخدمة</TableCell>
                   <TableCell>المبلغ</TableCell>
                   <TableCell>السبب</TableCell>
@@ -231,7 +231,7 @@ const ServiceRefundRequestsPage: React.FC = () => {
                           refund.patient_name || "-"
                         )}
                       </TableCell>
-                      <TableCell>{refund.visit_shift_id ?? "-"}</TableCell>
+                      {/* <TableCell>{refund.visit_shift_id ?? "-"}</TableCell> */}
                       <TableCell>{refund.service_name || "-"}</TableCell>
                       <TableCell sx={{ fontWeight: 500 }}>${formatAmount(refund.amount)}</TableCell>
                       <TableCell sx={{ maxWidth: 220 }} title={refund.reason || undefined}>
@@ -266,10 +266,10 @@ const ServiceRefundRequestsPage: React.FC = () => {
                             size="small"
                             variant="outlined"
                             color="success"
-                            startIcon={<Landmark style={{ width: 16, height: 16 }} />}
+                            // startIcon={<Landmark style={{ width: 16, height: 16 }} />}
                             onClick={() => handleOpenJournalDialog(refund)}
                           >
-                            تصدير القيد المحاسبي
+                            تصدير القيد 
                           </Button>
                         ) : (
                           <Button size="small" variant="contained" onClick={() => handleOpenApplyDialog(refund)}>

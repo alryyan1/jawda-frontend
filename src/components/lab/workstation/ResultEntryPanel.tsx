@@ -889,6 +889,7 @@ const ResultEntryPanel: React.FC<ResultEntryPanelProps> = ({
                                             visitId={visitId}
                                             onItemUpdated={onItemUpdated}
                                             patientLabQueueItem={patientLabQueueItem}
+                                            isRefunded={!!initialLabRequest.refunded_at || !!initialLabRequest.pending_refund_request}
                                           />
                                         </div>
                                       
